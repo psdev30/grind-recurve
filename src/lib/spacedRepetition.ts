@@ -1,6 +1,8 @@
 // Ebbinghaus Forgetting Curve based spaced repetition
 // Score 1-5: 1 = complete fail, 5 = perfect recall
 
+import { Difficulty } from '@/data/grind75';
+
 export interface ReviewData {
   problemId: number;
   lastReviewed: string; // ISO date
@@ -10,7 +12,19 @@ export interface ReviewData {
   notes: string;
   timeComplexity: string;
   spaceComplexity: string;
+  timeSpentSeconds?: number; // Track time spent on this problem
+  totalTimeSpent?: number; // Cumulative time across all reviews
 }
+
+// Effort points for each difficulty (used for smart daily selection)
+export const EFFORT_POINTS: Record<Difficulty, number> = {
+  Easy: 1,
+  Medium: 2,
+  Hard: 4,
+};
+
+// Daily effort budget
+export const DAILY_EFFORT_BUDGET = 8; // Roughly: 2 Hard, or 4 Medium, or 8 Easy, or mix
 
 // Intervals in days based on score and review count
 // Using modified SM-2 algorithm combined with Ebbinghaus curve
@@ -88,4 +102,42 @@ export const getRetentionEstimate = (reviewData: ReviewData | undefined): number
   const retention = Math.exp(-daysSinceReview / stability) * 100;
   
   return Math.max(0, Math.min(100, Math.round(retention)));
+};
+
+// Calculate effort for a problem considering difficulty, past performance, and status
+export const calculateProblemEffort = (
+  difficulty: Difficulty,
+  reviewData: ReviewData | undefined,
+  status: 'new' | 'due' | 'upcoming' | 'mastered'
+): number => {
+  const baseEffort = EFFORT_POINTS[difficulty];
+  
+  // New problems take more effort
+  if (status === 'new') {
+    return baseEffort * 1.5;
+  }
+  
+  // If previously struggled (low score), it takes more effort
+  if (reviewData && reviewData.score <= 2) {
+    return baseEffort * 1.3;
+  }
+  
+  // If did well before, slightly less effort
+  if (reviewData && reviewData.score >= 4) {
+    return baseEffort * 0.8;
+  }
+  
+  return baseEffort;
+};
+
+// Format seconds to MM:SS or HH:MM:SS
+export const formatTime = (seconds: number): string => {
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+  
+  if (hrs > 0) {
+    return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  }
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 };
