@@ -14,7 +14,7 @@ import {
 
 interface AllProblemsViewProps {
   problems: ProblemWithReview[];
-  onReview: (problemId: number, score: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
+  onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string) => void;
 }
 

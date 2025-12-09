@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { ExternalLink, ChevronDown, ChevronUp, Clock, Calendar } from 'lucide-react';
+import { useState, useCallback } from 'react';
+import { ExternalLink, ChevronDown, ChevronUp, Clock, Calendar, Timer } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
 import { ScoreSelector } from './ScoreSelector';
-import { getDaysUntilReview } from '@/lib/spacedRepetition';
+import { ProblemTimer } from './ProblemTimer';
+import { getDaysUntilReview, formatTime, EFFORT_POINTS } from '@/lib/spacedRepetition';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,7 +13,7 @@ import { Input } from '@/components/ui/input';
 
 interface ProblemCardProps {
   problem: ProblemWithReview;
-  onReview: (problemId: number, score: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
+  onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string) => void;
   showWeek?: boolean;
   isExpanded?: boolean;
@@ -24,11 +25,17 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
   const [notes, setNotes] = useState(problem.reviewData?.notes || '');
   const [timeComplexity, setTimeComplexity] = useState(problem.reviewData?.timeComplexity || '');
   const [spaceComplexity, setSpaceComplexity] = useState(problem.reviewData?.spaceComplexity || '');
+  const [timeSpent, setTimeSpent] = useState(0);
+
+  const handleTimeUpdate = useCallback((seconds: number) => {
+    setTimeSpent(seconds);
+  }, []);
 
   const handleSubmitReview = () => {
     if (selectedScore) {
-      onReview(problem.id, selectedScore, notes, timeComplexity, spaceComplexity);
+      onReview(problem.id, selectedScore, timeSpent, notes, timeComplexity, spaceComplexity);
       setSelectedScore(undefined);
+      setTimeSpent(0);
     }
   };
 
@@ -37,6 +44,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
   };
 
   const daysUntilReview = problem.reviewData ? getDaysUntilReview(problem.reviewData.nextReview) : null;
+  const effortPoints = EFFORT_POINTS[problem.difficulty];
 
   return (
     <div
@@ -67,10 +75,16 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
             <div className="flex items-center gap-3 mt-1">
               <DifficultyBadge difficulty={problem.difficulty} />
               <StatusBadge status={problem.status} />
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Effort points">
                 <Clock className="w-3 h-3" />
-                {problem.timeMinutes}m
+                {effortPoints} pts
               </span>
+              {problem.reviewData?.timeSpentSeconds && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Last solve time">
+                  <Timer className="w-3 h-3" />
+                  {formatTime(problem.reviewData.timeSpentSeconds)}
+                </span>
+              )}
               {problem.reviewData && (
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
                   <Calendar className="w-3 h-3" />
@@ -105,10 +119,19 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
         <div className="px-4 pb-4 space-y-4 animate-fade-in">
           <div className="border-t border-border pt-4" />
           
+          {/* Timer */}
+          <div className="flex items-center justify-between bg-secondary/50 rounded-lg p-3">
+            <div>
+              <span className="text-sm text-muted-foreground">Problem Timer</span>
+              <p className="text-xs text-muted-foreground mt-0.5">Start when you begin solving</p>
+            </div>
+            <ProblemTimer onTimeUpdate={handleTimeUpdate} />
+          </div>
+          
           {/* Review History */}
           {problem.reviewData && (
             <div className="bg-secondary/50 rounded-lg p-3">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
                 <div>
                   <span className="text-muted-foreground">Last Score</span>
                   <p className="font-mono font-medium">{problem.reviewData.score}/5</p>
@@ -129,6 +152,14 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
                     {new Date(problem.reviewData.nextReview).toLocaleDateString()}
                   </p>
                 </div>
+                {problem.reviewData.totalTimeSpent && (
+                  <div>
+                    <span className="text-muted-foreground">Total Time</span>
+                    <p className="font-mono font-medium">
+                      {formatTime(problem.reviewData.totalTimeSpent)}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}

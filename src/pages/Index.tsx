@@ -16,17 +16,20 @@ const Index = () => {
     getProblemsWithReview,
     getTodaysProblems,
     getStats,
+    getTimeStats,
+    getTodaysEffort,
     resetProgress,
   } = useProblemsStore();
 
   const handleReview = (
     problemId: number,
     score: number,
+    timeSpentSeconds: number,
     notes?: string,
     timeComplexity?: string,
     spaceComplexity?: string
   ) => {
-    updateReview(problemId, score, notes, timeComplexity, spaceComplexity);
+    updateReview(problemId, score, timeSpentSeconds, notes, timeComplexity, spaceComplexity);
     toast.success('Review saved!', {
       description: `Score: ${score}/5. Next review scheduled.`,
     });
@@ -50,8 +53,10 @@ const Index = () => {
   };
 
   const problems = getProblemsWithReview();
-  const todaysProblems = getTodaysProblems(5);
+  const todaysProblems = getTodaysProblems();
   const stats = getStats();
+  const timeStats = getTimeStats();
+  const effort = getTodaysEffort();
 
   return (
     <div className="min-h-screen bg-background">
@@ -89,6 +94,8 @@ const Index = () => {
           <TodayView
             todaysProblems={todaysProblems}
             stats={stats}
+            timeStats={timeStats}
+            effort={effort}
             onReview={handleReview}
             onUpdateNotes={handleUpdateNotes}
           />

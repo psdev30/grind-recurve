@@ -1,7 +1,9 @@
 import { ProblemCard } from './ProblemCard';
 import { StatsCard } from './StatsCard';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
-import { Target, Flame, CheckCircle, Clock } from 'lucide-react';
+import { Target, Flame, CheckCircle, Clock, Timer, Zap } from 'lucide-react';
+import { formatTime, DAILY_EFFORT_BUDGET } from '@/lib/spacedRepetition';
+import { Difficulty } from '@/data/grind75';
 
 interface TodayViewProps {
   todaysProblems: ProblemWithReview[];
@@ -13,13 +15,21 @@ interface TodayViewProps {
     mastered: number;
     completed: number;
   };
-  onReview: (problemId: number, score: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
+  timeStats: Record<Difficulty, number>;
+  effort: { used: number; budget: number };
+  onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string) => void;
 }
 
-export const TodayView = ({ todaysProblems, stats, onReview, onUpdateNotes }: TodayViewProps) => {
+export const TodayView = ({ todaysProblems, stats, timeStats, effort, onReview, onUpdateNotes }: TodayViewProps) => {
   const dueCount = todaysProblems.filter(p => p.status === 'due').length;
   const newCount = todaysProblems.filter(p => p.status === 'new').length;
+
+  // Count by difficulty
+  const byDifficulty = todaysProblems.reduce((acc, p) => {
+    acc[p.difficulty] = (acc[p.difficulty] || 0) + 1;
+    return acc;
+  }, {} as Record<Difficulty, number>);
 
   return (
     <div className="space-y-8">
@@ -32,34 +42,81 @@ export const TodayView = ({ todaysProblems, stats, onReview, onUpdateNotes }: To
           color="primary"
         />
         <StatsCard
+          label="Effort Budget"
+          value={`${Math.round(effort.used)}/${effort.budget}`}
+          icon={<Zap className="w-5 h-5" />}
+          color="warning"
+        />
+        <StatsCard
           label="Due for Review"
           value={stats.due}
           icon={<Flame className="w-5 h-5" />}
           color="danger"
         />
         <StatsCard
-          label="Completed"
-          value={stats.completed}
-          icon={<CheckCircle className="w-5 h-5" />}
-          color="success"
-        />
-        <StatsCard
           label="Mastered"
           value={stats.mastered}
-          icon={<Clock className="w-5 h-5" />}
+          icon={<CheckCircle className="w-5 h-5" />}
           color="success"
         />
       </div>
 
+      {/* Average Times by Difficulty */}
+      {(timeStats.Easy > 0 || timeStats.Medium > 0 || timeStats.Hard > 0) && (
+        <div className="bg-card rounded-xl border border-border p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Timer className="w-4 h-4 text-muted-foreground" />
+            <h3 className="text-sm font-medium text-muted-foreground">Average Solve Time</h3>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="text-center">
+              <p className="text-xl font-mono font-bold text-easy">
+                {timeStats.Easy > 0 ? formatTime(timeStats.Easy) : '--:--'}
+              </p>
+              <p className="text-xs text-muted-foreground">Easy</p>
+            </div>
+            <div className="text-center">
+              <p className="text-xl font-mono font-bold text-medium">
+                {timeStats.Medium > 0 ? formatTime(timeStats.Medium) : '--:--'}
+              </p>
+              <p className="text-xs text-muted-foreground">Medium</p>
+            </div>
+            <div className="text-center">
+              <p className="text-xl font-mono font-bold text-hard">
+                {timeStats.Hard > 0 ? formatTime(timeStats.Hard) : '--:--'}
+              </p>
+              <p className="text-xs text-muted-foreground">Hard</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Today's Problems */}
       <div>
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex items-center gap-3 mb-4 flex-wrap">
           <h2 className="text-xl font-mono font-semibold">Today's Practice</h2>
-          <span className="text-sm text-muted-foreground">
-            {dueCount > 0 && `${dueCount} review${dueCount > 1 ? 's' : ''}`}
-            {dueCount > 0 && newCount > 0 && ' · '}
-            {newCount > 0 && `${newCount} new`}
-          </span>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            {dueCount > 0 && <span>{dueCount} review{dueCount > 1 ? 's' : ''}</span>}
+            {dueCount > 0 && newCount > 0 && <span>·</span>}
+            {newCount > 0 && <span>{newCount} new</span>}
+          </div>
+          <div className="flex items-center gap-2 ml-auto text-xs">
+            {byDifficulty.Easy && (
+              <span className="px-2 py-0.5 rounded bg-easy/20 text-easy font-mono">
+                {byDifficulty.Easy} Easy
+              </span>
+            )}
+            {byDifficulty.Medium && (
+              <span className="px-2 py-0.5 rounded bg-medium/20 text-medium font-mono">
+                {byDifficulty.Medium} Med
+              </span>
+            )}
+            {byDifficulty.Hard && (
+              <span className="px-2 py-0.5 rounded bg-hard/20 text-hard font-mono">
+                {byDifficulty.Hard} Hard
+              </span>
+            )}
+          </div>
         </div>
 
         {todaysProblems.length === 0 ? (
