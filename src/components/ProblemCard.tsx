@@ -1,0 +1,204 @@
+import { useState } from 'react';
+import { ExternalLink, ChevronDown, ChevronUp, Clock, Calendar } from 'lucide-react';
+import { ProblemWithReview } from '@/hooks/useProblemsStore';
+import { DifficultyBadge } from './DifficultyBadge';
+import { StatusBadge } from './StatusBadge';
+import { ScoreSelector } from './ScoreSelector';
+import { getDaysUntilReview } from '@/lib/spacedRepetition';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+
+interface ProblemCardProps {
+  problem: ProblemWithReview;
+  onReview: (problemId: number, score: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
+  onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string) => void;
+  showWeek?: boolean;
+  isExpanded?: boolean;
+}
+
+export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false, isExpanded: defaultExpanded = false }: ProblemCardProps) => {
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  const [selectedScore, setSelectedScore] = useState<number | undefined>();
+  const [notes, setNotes] = useState(problem.reviewData?.notes || '');
+  const [timeComplexity, setTimeComplexity] = useState(problem.reviewData?.timeComplexity || '');
+  const [spaceComplexity, setSpaceComplexity] = useState(problem.reviewData?.spaceComplexity || '');
+
+  const handleSubmitReview = () => {
+    if (selectedScore) {
+      onReview(problem.id, selectedScore, notes, timeComplexity, spaceComplexity);
+      setSelectedScore(undefined);
+    }
+  };
+
+  const handleSaveNotes = () => {
+    onUpdateNotes(problem.id, notes, timeComplexity, spaceComplexity);
+  };
+
+  const daysUntilReview = problem.reviewData ? getDaysUntilReview(problem.reviewData.nextReview) : null;
+
+  return (
+    <div
+      className={cn(
+        'group rounded-xl border bg-card transition-all duration-300 card-hover',
+        isExpanded && 'ring-1 ring-primary/20'
+      )}
+    >
+      <div
+        className="flex items-center justify-between p-4 cursor-pointer"
+        onClick={() => setIsExpanded(!isExpanded)}
+      >
+        <div className="flex items-center gap-4 flex-1 min-w-0">
+          <span className="text-sm font-mono text-muted-foreground w-8">
+            #{problem.id}
+          </span>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-medium text-foreground truncate">
+                {problem.name}
+              </h3>
+              {showWeek && (
+                <span className="text-xs text-muted-foreground font-mono">
+                  Week {problem.week}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-3 mt-1">
+              <DifficultyBadge difficulty={problem.difficulty} />
+              <StatusBadge status={problem.status} />
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Clock className="w-3 h-3" />
+                {problem.timeMinutes}m
+              </span>
+              {problem.reviewData && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Calendar className="w-3 h-3" />
+                  {daysUntilReview === 0 ? 'Today' : 
+                   daysUntilReview && daysUntilReview < 0 ? `${Math.abs(daysUntilReview)}d overdue` :
+                   `In ${daysUntilReview}d`}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        
+        <div className="flex items-center gap-3">
+          <a
+            href={problem.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="p-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground transition-colors"
+          >
+            <ExternalLink className="w-4 h-4" />
+          </a>
+          {isExpanded ? (
+            <ChevronUp className="w-5 h-5 text-muted-foreground" />
+          ) : (
+            <ChevronDown className="w-5 h-5 text-muted-foreground" />
+          )}
+        </div>
+      </div>
+
+      {isExpanded && (
+        <div className="px-4 pb-4 space-y-4 animate-fade-in">
+          <div className="border-t border-border pt-4" />
+          
+          {/* Review History */}
+          {problem.reviewData && (
+            <div className="bg-secondary/50 rounded-lg p-3">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Last Score</span>
+                  <p className="font-mono font-medium">{problem.reviewData.score}/5</p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Reviews</span>
+                  <p className="font-mono font-medium">{problem.reviewData.reviewCount}</p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Last Review</span>
+                  <p className="font-mono font-medium">
+                    {new Date(problem.reviewData.lastReviewed).toLocaleDateString()}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Next Review</span>
+                  <p className="font-mono font-medium">
+                    {new Date(problem.reviewData.nextReview).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Complexity */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-sm text-muted-foreground mb-1 block">Time Complexity</label>
+              <Input
+                value={timeComplexity}
+                onChange={(e) => setTimeComplexity(e.target.value)}
+                placeholder="O(n)"
+                className="font-mono bg-secondary border-0"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-muted-foreground mb-1 block">Space Complexity</label>
+              <Input
+                value={spaceComplexity}
+                onChange={(e) => setSpaceComplexity(e.target.value)}
+                placeholder="O(1)"
+                className="font-mono bg-secondary border-0"
+              />
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <label className="text-sm text-muted-foreground mb-1 block">Notes & Approach</label>
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Write your notes about the approach, edge cases, patterns used..."
+              className="min-h-[100px] bg-secondary border-0 resize-none"
+            />
+          </div>
+
+          {problem.reviewData && (
+            <Button
+              onClick={handleSaveNotes}
+              variant="outline"
+              size="sm"
+            >
+              Save Notes
+            </Button>
+          )}
+
+          {/* Score and Submit */}
+          <div className="border-t border-border pt-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <label className="text-sm text-muted-foreground mb-2 block">
+                  Rate your performance
+                </label>
+                <ScoreSelector
+                  value={selectedScore}
+                  onChange={setSelectedScore}
+                />
+              </div>
+              <Button
+                onClick={handleSubmitReview}
+                disabled={!selectedScore}
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                Complete Review
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
