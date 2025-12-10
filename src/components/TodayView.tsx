@@ -2,7 +2,7 @@ import { ProblemCard } from './ProblemCard';
 import { StatsCard } from './StatsCard';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { Target, Flame, CheckCircle, Clock, Timer, Zap } from 'lucide-react';
-import { formatTime, DAILY_EFFORT_BUDGET } from '@/lib/spacedRepetition';
+import { formatTime } from '@/lib/spacedRepetition';
 import { Difficulty } from '@/data/grind75';
 
 interface TodayViewProps {
