@@ -208,6 +208,10 @@ export const useProblemsStore = () => {
     localStorage.removeItem(STORAGE_KEY);
   }, []);
 
+  const importData = useCallback((data: Record<number, ReviewData>) => {
+    setReviewDataMap(data);
+  }, []);
+
   return {
     reviewDataMap,
     updateReview,
@@ -218,5 +222,6 @@ export const useProblemsStore = () => {
     getTimeStats,
     getTodaysEffort,
     resetProgress,
+    importData,
   };
 };
