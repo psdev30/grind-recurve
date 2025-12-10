@@ -2,6 +2,7 @@
 // Score 1-5: 1 = complete fail, 5 = perfect recall
 
 import { Difficulty } from '@/data/grind75';
+import { Settings } from '@/hooks/useSettings';
 
 export interface ReviewData {
   problemId: number;
@@ -22,9 +23,6 @@ export const EFFORT_POINTS: Record<Difficulty, number> = {
   Medium: 2,
   Hard: 4,
 };
-
-// Daily effort budget
-export const DAILY_EFFORT_BUDGET = 8; // Roughly: 2 Hard, or 4 Medium, or 8 Easy, or mix
 
 // Intervals in days based on score and review count
 // Using modified SM-2 algorithm combined with Ebbinghaus curve
@@ -108,18 +106,21 @@ export const getRetentionEstimate = (reviewData: ReviewData | undefined): number
 export const calculateProblemEffort = (
   difficulty: Difficulty,
   reviewData: ReviewData | undefined,
-  status: 'new' | 'due' | 'upcoming' | 'mastered'
+  status: 'new' | 'due' | 'upcoming' | 'mastered',
+  settings?: Settings
 ): number => {
   const baseEffort = EFFORT_POINTS[difficulty];
+  const newMultiplier = settings?.newProblemMultiplier ?? 1.5;
+  const lowScoreMultiplier = settings?.lowScoreMultiplier ?? 1.3;
   
   // New problems take more effort
   if (status === 'new') {
-    return baseEffort * 1.5;
+    return baseEffort * newMultiplier;
   }
   
   // If previously struggled (low score), it takes more effort
   if (reviewData && reviewData.score <= 2) {
-    return baseEffort * 1.3;
+    return baseEffort * lowScoreMultiplier;
   }
   
   // If did well before, slightly less effort

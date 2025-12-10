@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ReviewData, calculateNextReview, getReviewStatus, calculateProblemEffort, DAILY_EFFORT_BUDGET, EFFORT_POINTS } from '@/lib/spacedRepetition';
+import { ReviewData, calculateNextReview, getReviewStatus, calculateProblemEffort, EFFORT_POINTS } from '@/lib/spacedRepetition';
 import { grind75Problems, Problem, Difficulty } from '@/data/grind75';
+import { Settings } from './useSettings';
 
 const STORAGE_KEY = 'grind75-review-data';
 
@@ -91,33 +92,29 @@ export const useProblemsStore = () => {
     }));
   }, [reviewDataMap]);
 
-  const getTodaysProblems = useCallback((): ProblemWithReview[] => {
+  const getTodaysProblems = useCallback((settings: Settings): ProblemWithReview[] => {
     const problems = getProblemsWithReview();
-    let remainingBudget = DAILY_EFFORT_BUDGET;
+    let remainingBudget = settings.dailyEffortBudget;
     
     // Priority 1: Due for review (sorted by urgency - oldest first, then by lower score)
     const dueProblems = problems
       .filter(p => p.status === 'due')
       .sort((a, b) => {
-        // First by overdue days
         const dateA = new Date(a.reviewData?.nextReview || 0);
         const dateB = new Date(b.reviewData?.nextReview || 0);
         const dateDiff = dateA.getTime() - dateB.getTime();
         if (dateDiff !== 0) return dateDiff;
         
-        // Then by score (lower score = more urgent)
         const scoreA = a.reviewData?.score || 3;
         const scoreB = b.reviewData?.score || 3;
         return scoreA - scoreB;
       });
 
-    // Priority 2: New problems - balance difficulty, don't pile on hard problems
+    // Priority 2: New problems - balance difficulty
     const newProblems = problems
       .filter(p => p.status === 'new')
       .sort((a, b) => {
-        // Prioritize by week order
         if (a.week !== b.week) return a.week - b.week;
-        // Within week, mix difficulties - Easy first, then Medium, then Hard
         const diffOrder: Record<Difficulty, number> = { Easy: 1, Medium: 2, Hard: 3 };
         return diffOrder[a.difficulty] - diffOrder[b.difficulty];
       });
@@ -126,30 +123,25 @@ export const useProblemsStore = () => {
     
     // Add due problems first (they MUST be done)
     for (const problem of dueProblems) {
-      const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status);
+      const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status, settings);
       if (remainingBudget >= effort || todaysProblems.length === 0) {
-        // Always add at least one, then respect budget
         todaysProblems.push(problem);
         remainingBudget -= effort;
       }
-      // Stop if budget exhausted
       if (remainingBudget <= 0) break;
     }
 
     // Fill with new problems if budget remains
-    // Track difficulty distribution to avoid 5 hard problems
     const difficultyCount: Record<Difficulty, number> = { Easy: 0, Medium: 0, Hard: 0 };
     todaysProblems.forEach(p => difficultyCount[p.difficulty]++);
 
     for (const problem of newProblems) {
       if (remainingBudget <= 0) break;
       
-      // Limit hard problems per day
-      if (problem.difficulty === 'Hard' && difficultyCount.Hard >= 1) continue;
-      // Limit medium problems if we already have many
-      if (problem.difficulty === 'Medium' && difficultyCount.Medium >= 3) continue;
+      if (problem.difficulty === 'Hard' && difficultyCount.Hard >= settings.maxHardPerDay) continue;
+      if (problem.difficulty === 'Medium' && difficultyCount.Medium >= settings.maxMediumPerDay) continue;
       
-      const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status);
+      const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status, settings);
       if (remainingBudget >= effort) {
         todaysProblems.push(problem);
         remainingBudget -= effort;
@@ -195,12 +187,12 @@ export const useProblemsStore = () => {
     };
   }, [getProblemsWithReview]);
 
-  const getTodaysEffort = useCallback(() => {
-    const todaysProblems = getTodaysProblems();
+  const getTodaysEffort = useCallback((settings: Settings) => {
+    const todaysProblems = getTodaysProblems(settings);
     const totalEffort = todaysProblems.reduce((sum, p) => {
-      return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status);
+      return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
     }, 0);
-    return { used: totalEffort, budget: DAILY_EFFORT_BUDGET };
+    return { used: totalEffort, budget: settings.dailyEffortBudget };
   }, [getTodaysProblems]);
 
   const resetProgress = useCallback(() => {

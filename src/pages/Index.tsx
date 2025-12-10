@@ -3,14 +3,17 @@ import { Header } from '@/components/Header';
 import { TodayView } from '@/components/TodayView';
 import { AllProblemsView } from '@/components/AllProblemsView';
 import { CalendarView } from '@/components/CalendarView';
+import { SettingsView } from '@/components/SettingsView';
 import { useProblemsStore } from '@/hooks/useProblemsStore';
+import { useSettings } from '@/hooks/useSettings';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-type Tab = 'today' | 'all' | 'calendar';
+type Tab = 'today' | 'all' | 'calendar' | 'settings';
 
 const Index = () => {
   const [activeTab, setActiveTab] = useState<Tab>('today');
+  const { settings, updateSettings, resetSettings } = useSettings();
   const {
     reviewDataMap,
     updateReview,
@@ -56,10 +59,10 @@ const Index = () => {
   };
 
   const problems = getProblemsWithReview();
-  const todaysProblems = getTodaysProblems();
+  const todaysProblems = getTodaysProblems(settings);
   const stats = getStats();
   const timeStats = getTimeStats();
-  const effort = getTodaysEffort();
+  const effort = getTodaysEffort(settings);
 
   return (
     <div className="min-h-screen bg-background">
@@ -101,6 +104,17 @@ const Index = () => {
           >
             Calendar
           </button>
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={cn(
+              'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
+              activeTab === 'settings'
+                ? 'bg-card text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            Settings
+          </button>
         </div>
 
         {/* Content */}
@@ -119,8 +133,14 @@ const Index = () => {
             onReview={handleReview}
             onUpdateNotes={handleUpdateNotes}
           />
-        ) : (
+        ) : activeTab === 'calendar' ? (
           <CalendarView reviewDataMap={reviewDataMap} />
+        ) : (
+          <SettingsView
+            settings={settings}
+            onUpdate={updateSettings}
+            onReset={resetSettings}
+          />
         )}
       </main>
     </div>

@@ -1,11 +1,12 @@
 import { useState, useCallback } from 'react';
-import { ExternalLink, ChevronDown, ChevronUp, Clock, Calendar, Timer } from 'lucide-react';
+import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
 import { ScoreSelector } from './ScoreSelector';
 import { ProblemTimer } from './ProblemTimer';
-import { getDaysUntilReview, formatTime, EFFORT_POINTS } from '@/lib/spacedRepetition';
+import { EffortBadge } from './EffortBadge';
+import { getDaysUntilReview, formatTime, EFFORT_POINTS, calculateProblemEffort } from '@/lib/spacedRepetition';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -44,7 +45,10 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
   };
 
   const daysUntilReview = problem.reviewData ? getDaysUntilReview(problem.reviewData.nextReview) : null;
-  const effortPoints = EFFORT_POINTS[problem.difficulty];
+  const baseEffort = EFFORT_POINTS[problem.difficulty];
+  const actualEffort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status);
+  const isNew = problem.status === 'new';
+  const isLowScore = problem.reviewData ? problem.reviewData.score <= 2 : false;
 
   return (
     <div
@@ -75,10 +79,12 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
             <div className="flex items-center gap-3 mt-1">
               <DifficultyBadge difficulty={problem.difficulty} />
               <StatusBadge status={problem.status} />
-              <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Effort points">
-                <Clock className="w-3 h-3" />
-                {effortPoints} pts
-              </span>
+              <EffortBadge
+                baseEffort={baseEffort}
+                actualEffort={actualEffort}
+                isNew={isNew}
+                isLowScore={isLowScore}
+              />
               {problem.reviewData?.timeSpentSeconds && (
                 <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Last solve time">
                   <Timer className="w-3 h-3" />
