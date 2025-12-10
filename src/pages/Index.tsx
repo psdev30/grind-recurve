@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { Header } from '@/components/Header';
 import { TodayView } from '@/components/TodayView';
 import { AllProblemsView } from '@/components/AllProblemsView';
+import { CalendarView } from '@/components/CalendarView';
 import { useProblemsStore } from '@/hooks/useProblemsStore';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-type Tab = 'today' | 'all';
+type Tab = 'today' | 'all' | 'calendar';
 
 const Index = () => {
   const [activeTab, setActiveTab] = useState<Tab>('today');
   const {
+    reviewDataMap,
     updateReview,
     updateNotes,
     getProblemsWithReview,
@@ -19,6 +21,7 @@ const Index = () => {
     getTimeStats,
     getTodaysEffort,
     resetProgress,
+    importData,
   } = useProblemsStore();
 
   const handleReview = (
@@ -60,7 +63,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header onReset={handleReset} />
+      <Header onReset={handleReset} reviewDataMap={reviewDataMap} onImport={importData} />
 
       <main className="container mx-auto px-4 py-8">
         {/* Tab Navigation */}
@@ -87,6 +90,17 @@ const Index = () => {
           >
             All Problems
           </button>
+          <button
+            onClick={() => setActiveTab('calendar')}
+            className={cn(
+              'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
+              activeTab === 'calendar'
+                ? 'bg-card text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            Calendar
+          </button>
         </div>
 
         {/* Content */}
@@ -99,12 +113,14 @@ const Index = () => {
             onReview={handleReview}
             onUpdateNotes={handleUpdateNotes}
           />
-        ) : (
+        ) : activeTab === 'all' ? (
           <AllProblemsView
             problems={problems}
             onReview={handleReview}
             onUpdateNotes={handleUpdateNotes}
           />
+        ) : (
+          <CalendarView reviewDataMap={reviewDataMap} />
         )}
       </main>
     </div>
