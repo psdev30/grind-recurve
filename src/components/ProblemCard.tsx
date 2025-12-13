@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer } from 'lucide-react';
+import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
@@ -7,10 +7,12 @@ import { ScoreSelector } from './ScoreSelector';
 import { ProblemTimer } from './ProblemTimer';
 import { EffortBadge } from './EffortBadge';
 import { getDaysUntilReview, formatTime, EFFORT_POINTS, calculateProblemEffort } from '@/lib/spacedRepetition';
+import { getNeetCodeUrl, getNeetCodeVideoUrl } from '@/lib/neetcodeUrls';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 interface ProblemCardProps {
   problem: ProblemWithReview;
@@ -125,115 +127,186 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
         <div className="px-4 pb-4 space-y-4 animate-fade-in">
           <div className="border-t border-border pt-4" />
           
-          {/* Timer */}
-          <div className="flex items-center justify-between bg-secondary/50 rounded-lg p-3">
-            <div>
-              <span className="text-sm text-muted-foreground">Problem Timer</span>
-              <p className="text-xs text-muted-foreground mt-0.5">Start when you begin solving</p>
-            </div>
-            <ProblemTimer onTimeUpdate={handleTimeUpdate} />
-          </div>
-          
-          {/* Review History */}
-          {problem.reviewData && (
-            <div className="bg-secondary/50 rounded-lg p-3">
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+          <Tabs defaultValue="practice" className="w-full">
+            <TabsList className="grid w-full grid-cols-2 mb-4">
+              <TabsTrigger value="practice">Practice</TabsTrigger>
+              <TabsTrigger value="solution">Solution</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="practice" className="space-y-4">
+              {/* Timer */}
+              <div className="flex items-center justify-between bg-secondary/50 rounded-lg p-3">
                 <div>
-                  <span className="text-muted-foreground">Last Score</span>
-                  <p className="font-mono font-medium">{problem.reviewData.score}/5</p>
+                  <span className="text-sm text-muted-foreground">Problem Timer</span>
+                  <p className="text-xs text-muted-foreground mt-0.5">Start when you begin solving</p>
+                </div>
+                <ProblemTimer onTimeUpdate={handleTimeUpdate} />
+              </div>
+              
+              {/* Review History */}
+              {problem.reviewData && (
+                <div className="bg-secondary/50 rounded-lg p-3">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Last Score</span>
+                      <p className="font-mono font-medium">{problem.reviewData.score}/5</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Reviews</span>
+                      <p className="font-mono font-medium">{problem.reviewData.reviewCount}</p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Last Review</span>
+                      <p className="font-mono font-medium">
+                        {new Date(problem.reviewData.lastReviewed).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Next Review</span>
+                      <p className="font-mono font-medium">
+                        {new Date(problem.reviewData.nextReview).toLocaleDateString()}
+                      </p>
+                    </div>
+                    {problem.reviewData.totalTimeSpent && (
+                      <div>
+                        <span className="text-muted-foreground">Total Time</span>
+                        <p className="font-mono font-medium">
+                          {formatTime(problem.reviewData.totalTimeSpent)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Complexity */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-sm text-muted-foreground mb-1 block">Time Complexity</label>
+                  <Input
+                    value={timeComplexity}
+                    onChange={(e) => setTimeComplexity(e.target.value)}
+                    placeholder="O(n)"
+                    className="font-mono bg-secondary border-0"
+                  />
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Reviews</span>
-                  <p className="font-mono font-medium">{problem.reviewData.reviewCount}</p>
+                  <label className="text-sm text-muted-foreground mb-1 block">Space Complexity</label>
+                  <Input
+                    value={spaceComplexity}
+                    onChange={(e) => setSpaceComplexity(e.target.value)}
+                    placeholder="O(1)"
+                    className="font-mono bg-secondary border-0"
+                  />
                 </div>
-                <div>
-                  <span className="text-muted-foreground">Last Review</span>
-                  <p className="font-mono font-medium">
-                    {new Date(problem.reviewData.lastReviewed).toLocaleDateString()}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Next Review</span>
-                  <p className="font-mono font-medium">
-                    {new Date(problem.reviewData.nextReview).toLocaleDateString()}
-                  </p>
-                </div>
-                {problem.reviewData.totalTimeSpent && (
+              </div>
+
+              {/* Notes */}
+              <div>
+                <label className="text-sm text-muted-foreground mb-1 block">Notes & Approach</label>
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Write your notes about the approach, edge cases, patterns used..."
+                  className="min-h-[100px] bg-secondary border-0 resize-none"
+                />
+              </div>
+
+              {problem.reviewData && (
+                <Button
+                  onClick={handleSaveNotes}
+                  variant="outline"
+                  size="sm"
+                >
+                  Save Notes
+                </Button>
+              )}
+
+              {/* Score and Submit */}
+              <div className="border-t border-border pt-4">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                    <span className="text-muted-foreground">Total Time</span>
-                    <p className="font-mono font-medium">
-                      {formatTime(problem.reviewData.totalTimeSpent)}
+                    <label className="text-sm text-muted-foreground mb-2 block">
+                      Rate your performance
+                    </label>
+                    <ScoreSelector
+                      value={selectedScore}
+                      onChange={setSelectedScore}
+                    />
+                  </div>
+                  <Button
+                    onClick={handleSubmitReview}
+                    disabled={!selectedScore}
+                    className="bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
+                    Complete Review
+                  </Button>
+                </div>
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="solution" className="space-y-4">
+              <div className="bg-secondary/50 rounded-lg p-4">
+                <h4 className="font-medium text-foreground mb-3 flex items-center gap-2">
+                  <BookOpen className="w-4 h-4" />
+                  NeetCode Solutions
+                </h4>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Watch video explanations and read detailed solutions from NeetCode.
+                </p>
+                
+                <div className="flex flex-wrap gap-3">
+                  {getNeetCodeVideoUrl(problem.name) ? (
+                    <>
+                      <a
+                        href={getNeetCodeVideoUrl(problem.name)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm font-medium"
+                      >
+                        <Play className="w-4 h-4" />
+                        Watch Video Solution
+                      </a>
+                      <a
+                        href={getNeetCodeUrl(problem.name)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors text-sm font-medium"
+                      >
+                        <BookOpen className="w-4 h-4" />
+                        Read Written Solution
+                      </a>
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Solution not available on NeetCode for this problem.
                     </p>
+                  )}
+                </div>
+              </div>
+              
+              <div className="bg-secondary/50 rounded-lg p-4">
+                <h4 className="font-medium text-foreground mb-2">Your Notes</h4>
+                {notes ? (
+                  <p className="text-sm text-muted-foreground whitespace-pre-wrap">{notes}</p>
+                ) : (
+                  <p className="text-sm text-muted-foreground italic">
+                    No notes yet. Add notes in the Practice tab.
+                  </p>
+                )}
+                {(timeComplexity || spaceComplexity) && (
+                  <div className="flex gap-4 mt-3 text-sm">
+                    {timeComplexity && (
+                      <span className="font-mono">Time: {timeComplexity}</span>
+                    )}
+                    {spaceComplexity && (
+                      <span className="font-mono">Space: {spaceComplexity}</span>
+                    )}
                   </div>
                 )}
               </div>
-            </div>
-          )}
-
-          {/* Complexity */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-sm text-muted-foreground mb-1 block">Time Complexity</label>
-              <Input
-                value={timeComplexity}
-                onChange={(e) => setTimeComplexity(e.target.value)}
-                placeholder="O(n)"
-                className="font-mono bg-secondary border-0"
-              />
-            </div>
-            <div>
-              <label className="text-sm text-muted-foreground mb-1 block">Space Complexity</label>
-              <Input
-                value={spaceComplexity}
-                onChange={(e) => setSpaceComplexity(e.target.value)}
-                placeholder="O(1)"
-                className="font-mono bg-secondary border-0"
-              />
-            </div>
-          </div>
-
-          {/* Notes */}
-          <div>
-            <label className="text-sm text-muted-foreground mb-1 block">Notes & Approach</label>
-            <Textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Write your notes about the approach, edge cases, patterns used..."
-              className="min-h-[100px] bg-secondary border-0 resize-none"
-            />
-          </div>
-
-          {problem.reviewData && (
-            <Button
-              onClick={handleSaveNotes}
-              variant="outline"
-              size="sm"
-            >
-              Save Notes
-            </Button>
-          )}
-
-          {/* Score and Submit */}
-          <div className="border-t border-border pt-4">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div>
-                <label className="text-sm text-muted-foreground mb-2 block">
-                  Rate your performance
-                </label>
-                <ScoreSelector
-                  value={selectedScore}
-                  onChange={setSelectedScore}
-                />
-              </div>
-              <Button
-                onClick={handleSubmitReview}
-                disabled={!selectedScore}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                Complete Review
-              </Button>
-            </div>
-          </div>
+            </TabsContent>
+          </Tabs>
         </div>
       )}
     </div>
