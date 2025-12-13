@@ -14,7 +14,84 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      problem_progress: {
+        Row: {
+          created_at: string
+          id: string
+          last_reviewed: string | null
+          next_review: string | null
+          notes: string | null
+          problem_name: string
+          review_count: number | null
+          score: number | null
+          time_spent: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_reviewed?: string | null
+          next_review?: string | null
+          notes?: string | null
+          problem_name: string
+          review_count?: number | null
+          score?: number | null
+          time_spent?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_reviewed?: string | null
+          next_review?: string | null
+          notes?: string | null
+          problem_name?: string
+          review_count?: number | null
+          score?: number | null
+          time_spent?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_settings: {
+        Row: {
+          created_at: string
+          daily_effort_budget: number | null
+          id: string
+          low_score_multiplier: number | null
+          max_hard_per_day: number | null
+          max_medium_per_day: number | null
+          new_problem_multiplier: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          daily_effort_budget?: number | null
+          id?: string
+          low_score_multiplier?: number | null
+          max_hard_per_day?: number | null
+          max_medium_per_day?: number | null
+          new_problem_multiplier?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          daily_effort_budget?: number | null
+          id?: string
+          low_score_multiplier?: number | null
+          max_hard_per_day?: number | null
+          max_medium_per_day?: number | null
+          new_problem_multiplier?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

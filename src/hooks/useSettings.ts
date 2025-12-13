@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 
 export interface Settings {
   dailyEffortBudget: number;
@@ -8,7 +10,7 @@ export interface Settings {
   lowScoreMultiplier: number;
 }
 
-const DEFAULT_SETTINGS: Settings = {
+export const DEFAULT_SETTINGS: Settings = {
   dailyEffortBudget: 8,
   maxHardPerDay: 1,
   maxMediumPerDay: 3,
@@ -19,6 +21,7 @@ const DEFAULT_SETTINGS: Settings = {
 const SETTINGS_KEY = 'grind75-settings';
 
 export const useSettings = () => {
+  const { user } = useAuth();
   const [settings, setSettings] = useState<Settings>(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem(SETTINGS_KEY);
@@ -32,18 +35,81 @@ export const useSettings = () => {
     }
     return DEFAULT_SETTINGS;
   });
+  const [loading, setLoading] = useState(true);
 
+  // Load from database when user is authenticated
   useEffect(() => {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  }, [settings]);
+    const loadSettings = async () => {
+      if (user) {
+        const { data, error } = await supabase
+          .from('user_settings')
+          .select('*')
+          .eq('user_id', user.id)
+          .maybeSingle();
 
-  const updateSettings = useCallback((updates: Partial<Settings>) => {
-    setSettings(prev => ({ ...prev, ...updates }));
-  }, []);
+        if (error) {
+          console.error('Error loading settings:', error);
+        } else if (data) {
+          setSettings({
+            dailyEffortBudget: data.daily_effort_budget ?? DEFAULT_SETTINGS.dailyEffortBudget,
+            maxHardPerDay: data.max_hard_per_day ?? DEFAULT_SETTINGS.maxHardPerDay,
+            maxMediumPerDay: data.max_medium_per_day ?? DEFAULT_SETTINGS.maxMediumPerDay,
+            newProblemMultiplier: Number(data.new_problem_multiplier) ?? DEFAULT_SETTINGS.newProblemMultiplier,
+            lowScoreMultiplier: Number(data.low_score_multiplier) ?? DEFAULT_SETTINGS.lowScoreMultiplier,
+          });
+        }
+      }
+      setLoading(false);
+    };
 
-  const resetSettings = useCallback(() => {
+    loadSettings();
+  }, [user]);
+
+  // Save to localStorage for non-authenticated users
+  useEffect(() => {
+    if (!user) {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }
+  }, [settings, user]);
+
+  const updateSettings = useCallback(async (updates: Partial<Settings>) => {
+    const newSettings = { ...settings, ...updates };
+    setSettings(newSettings);
+
+    if (user) {
+      const { error } = await supabase
+        .from('user_settings')
+        .upsert({
+          user_id: user.id,
+          daily_effort_budget: newSettings.dailyEffortBudget,
+          max_hard_per_day: newSettings.maxHardPerDay,
+          max_medium_per_day: newSettings.maxMediumPerDay,
+          new_problem_multiplier: newSettings.newProblemMultiplier,
+          low_score_multiplier: newSettings.lowScoreMultiplier,
+        }, {
+          onConflict: 'user_id',
+        });
+
+      if (error) {
+        console.error('Error saving settings:', error);
+      }
+    }
+  }, [settings, user]);
+
+  const resetSettings = useCallback(async () => {
     setSettings(DEFAULT_SETTINGS);
-  }, []);
+    
+    if (user) {
+      const { error } = await supabase
+        .from('user_settings')
+        .delete()
+        .eq('user_id', user.id);
 
-  return { settings, updateSettings, resetSettings, DEFAULT_SETTINGS };
+      if (error) {
+        console.error('Error resetting settings:', error);
+      }
+    }
+  }, [user]);
+
+  return { settings, loading, updateSettings, resetSettings, DEFAULT_SETTINGS };
 };

@@ -1,8 +1,10 @@
-import { Code2, RotateCcw } from 'lucide-react';
+import { Code2, RotateCcw, LogIn, LogOut, User } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from './ThemeToggle';
 import { DataBackup } from './DataBackup';
 import { ReviewData } from '@/lib/spacedRepetition';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +24,9 @@ interface HeaderProps {
 }
 
 export const Header = ({ onReset, reviewDataMap, onImport }: HeaderProps) => {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+
   return (
     <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
       <div className="container mx-auto px-4 py-4">
@@ -41,8 +46,26 @@ export const Header = ({ onReset, reviewDataMap, onImport }: HeaderProps) => {
           </div>
 
           <div className="flex items-center gap-2">
-            <DataBackup reviewDataMap={reviewDataMap} onImport={onImport} />
+            {!user && <DataBackup reviewDataMap={reviewDataMap} onImport={onImport} />}
             <ThemeToggle />
+            
+            {user ? (
+              <>
+                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                  <User className="w-3 h-3" />
+                  {user.email?.split('@')[0]}
+                </span>
+                <Button variant="ghost" size="sm" onClick={signOut}>
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Sign Out
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={() => navigate('/auth')}>
+                <LogIn className="w-4 h-4 mr-2" />
+                Sign In
+              </Button>
+            )}
             
             <AlertDialog>
               <AlertDialogTrigger asChild>

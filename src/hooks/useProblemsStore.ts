@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { ReviewData, calculateNextReview, getReviewStatus, calculateProblemEffort, EFFORT_POINTS } from '@/lib/spacedRepetition';
 import { grind75Problems, Problem, Difficulty } from '@/data/grind75';
 import { Settings } from './useSettings';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 
 export type { ReviewData };
 
@@ -13,26 +15,69 @@ export interface ProblemWithReview extends Problem {
 }
 
 export const useProblemsStore = () => {
+  const { user } = useAuth();
   const [reviewDataMap, setReviewDataMap] = useState<Record<number, ReviewData>>({});
+  const [loading, setLoading] = useState(true);
 
-  // Load from localStorage on mount
+  // Load from database or localStorage
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        setReviewDataMap(JSON.parse(stored));
-      } catch (e) {
-        console.error('Failed to parse stored review data:', e);
+    const loadData = async () => {
+      if (user) {
+        // Load from database
+        const { data, error } = await supabase
+          .from('problem_progress')
+          .select('*')
+          .eq('user_id', user.id);
+
+        if (error) {
+          console.error('Error loading progress:', error);
+        } else if (data) {
+          const map: Record<number, ReviewData> = {};
+          data.forEach((row) => {
+            // Find problem ID by name
+            const problem = grind75Problems.find(p => p.name === row.problem_name);
+            if (problem) {
+              map[problem.id] = {
+                problemId: problem.id,
+                lastReviewed: row.last_reviewed || '',
+                score: row.score || 0,
+                reviewCount: row.review_count || 0,
+                nextReview: row.next_review || '',
+                notes: row.notes || '',
+                timeComplexity: '',
+                spaceComplexity: '',
+                timeSpentSeconds: row.time_spent || 0,
+                totalTimeSpent: row.time_spent || 0,
+              };
+            }
+          });
+          setReviewDataMap(map);
+        }
+      } else {
+        // Load from localStorage for non-authenticated users
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          try {
+            setReviewDataMap(JSON.parse(stored));
+          } catch (e) {
+            console.error('Failed to parse stored review data:', e);
+          }
+        }
       }
-    }
-  }, []);
+      setLoading(false);
+    };
 
-  // Save to localStorage on change
+    loadData();
+  }, [user]);
+
+  // Save to localStorage for non-authenticated users
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(reviewDataMap));
-  }, [reviewDataMap]);
+    if (!user) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(reviewDataMap));
+    }
+  }, [reviewDataMap, user]);
 
-  const updateReview = useCallback((
+  const updateReview = useCallback(async (
     problemId: number,
     score: number,
     timeSpentSeconds: number,
@@ -40,51 +85,88 @@ export const useProblemsStore = () => {
     timeComplexity?: string,
     spaceComplexity?: string
   ) => {
-    setReviewDataMap(prev => {
-      const existing = prev[problemId];
-      const reviewCount = (existing?.reviewCount || 0) + 1;
-      const nextReview = calculateNextReview(score, reviewCount);
-      const totalTimeSpent = (existing?.totalTimeSpent || 0) + timeSpentSeconds;
-      
-      return {
-        ...prev,
-        [problemId]: {
-          problemId,
-          lastReviewed: new Date().toISOString(),
-          score,
-          reviewCount,
-          nextReview: nextReview.toISOString(),
-          notes: notes ?? existing?.notes ?? '',
-          timeComplexity: timeComplexity ?? existing?.timeComplexity ?? '',
-          spaceComplexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
-          timeSpentSeconds,
-          totalTimeSpent,
-        }
-      };
-    });
-  }, []);
+    const problem = grind75Problems.find(p => p.id === problemId);
+    if (!problem) return;
 
-  const updateNotes = useCallback((
+    const existing = reviewDataMap[problemId];
+    const reviewCount = (existing?.reviewCount || 0) + 1;
+    const nextReview = calculateNextReview(score, reviewCount);
+    const totalTimeSpent = (existing?.totalTimeSpent || 0) + timeSpentSeconds;
+
+    const newReviewData: ReviewData = {
+      problemId,
+      lastReviewed: new Date().toISOString(),
+      score,
+      reviewCount,
+      nextReview: nextReview.toISOString(),
+      notes: notes ?? existing?.notes ?? '',
+      timeComplexity: timeComplexity ?? existing?.timeComplexity ?? '',
+      spaceComplexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
+      timeSpentSeconds,
+      totalTimeSpent,
+    };
+
+    setReviewDataMap(prev => ({
+      ...prev,
+      [problemId]: newReviewData,
+    }));
+
+    // Save to database if authenticated
+    if (user) {
+      const { error } = await supabase
+        .from('problem_progress')
+        .upsert({
+          user_id: user.id,
+          problem_name: problem.name,
+          score,
+          time_spent: timeSpentSeconds,
+          notes: notes ?? existing?.notes ?? '',
+          last_reviewed: new Date().toISOString(),
+          next_review: nextReview.toISOString(),
+          review_count: reviewCount,
+        }, {
+          onConflict: 'user_id,problem_name',
+        });
+
+      if (error) {
+        console.error('Error saving progress:', error);
+      }
+    }
+  }, [reviewDataMap, user]);
+
+  const updateNotes = useCallback(async (
     problemId: number,
     notes: string,
     timeComplexity: string,
     spaceComplexity: string
   ) => {
-    setReviewDataMap(prev => {
-      const existing = prev[problemId];
-      if (!existing) return prev;
-      
-      return {
-        ...prev,
-        [problemId]: {
-          ...existing,
-          notes,
-          timeComplexity,
-          spaceComplexity,
-        }
-      };
-    });
-  }, []);
+    const problem = grind75Problems.find(p => p.id === problemId);
+    const existing = reviewDataMap[problemId];
+    if (!existing || !problem) return;
+
+    setReviewDataMap(prev => ({
+      ...prev,
+      [problemId]: {
+        ...existing,
+        notes,
+        timeComplexity,
+        spaceComplexity,
+      }
+    }));
+
+    // Save to database if authenticated
+    if (user) {
+      const { error } = await supabase
+        .from('problem_progress')
+        .update({ notes })
+        .eq('user_id', user.id)
+        .eq('problem_name', problem.name);
+
+      if (error) {
+        console.error('Error saving notes:', error);
+      }
+    }
+  }, [reviewDataMap, user]);
 
   const getProblemsWithReview = useCallback((): ProblemWithReview[] => {
     return grind75Problems.map(problem => ({
@@ -197,10 +279,21 @@ export const useProblemsStore = () => {
     return { used: totalEffort, budget: settings.dailyEffortBudget };
   }, [getTodaysProblems]);
 
-  const resetProgress = useCallback(() => {
+  const resetProgress = useCallback(async () => {
     setReviewDataMap({});
     localStorage.removeItem(STORAGE_KEY);
-  }, []);
+    
+    if (user) {
+      const { error } = await supabase
+        .from('problem_progress')
+        .delete()
+        .eq('user_id', user.id);
+
+      if (error) {
+        console.error('Error resetting progress:', error);
+      }
+    }
+  }, [user]);
 
   const importData = useCallback((data: Record<number, ReviewData>) => {
     setReviewDataMap(data);
@@ -208,6 +301,7 @@ export const useProblemsStore = () => {
 
   return {
     reviewDataMap,
+    loading,
     updateReview,
     updateNotes,
     getProblemsWithReview,
