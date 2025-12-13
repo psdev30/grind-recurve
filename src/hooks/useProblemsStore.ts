@@ -3,6 +3,8 @@ import { ReviewData, calculateNextReview, getReviewStatus, calculateProblemEffor
 import { grind75Problems, Problem, Difficulty } from '@/data/grind75';
 import { Settings } from './useSettings';
 
+export type { ReviewData };
+
 const STORAGE_KEY = 'grind75-review-data';
 
 export interface ProblemWithReview extends Problem {

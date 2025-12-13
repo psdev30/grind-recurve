@@ -4,12 +4,13 @@ import { TodayView } from '@/components/TodayView';
 import { AllProblemsView } from '@/components/AllProblemsView';
 import { CalendarView } from '@/components/CalendarView';
 import { SettingsView } from '@/components/SettingsView';
+import { WeeklySummaryView } from '@/components/WeeklySummaryView';
 import { useProblemsStore } from '@/hooks/useProblemsStore';
 import { useSettings } from '@/hooks/useSettings';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-type Tab = 'today' | 'all' | 'calendar' | 'settings';
+type Tab = 'today' | 'all' | 'calendar' | 'weekly' | 'settings';
 
 const Index = () => {
   const [activeTab, setActiveTab] = useState<Tab>('today');
@@ -105,6 +106,17 @@ const Index = () => {
             Calendar
           </button>
           <button
+            onClick={() => setActiveTab('weekly')}
+            className={cn(
+              'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
+              activeTab === 'weekly'
+                ? 'bg-card text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            Weekly
+          </button>
+          <button
             onClick={() => setActiveTab('settings')}
             className={cn(
               'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
@@ -135,6 +147,8 @@ const Index = () => {
           />
         ) : activeTab === 'calendar' ? (
           <CalendarView reviewDataMap={reviewDataMap} />
+        ) : activeTab === 'weekly' ? (
+          <WeeklySummaryView reviewDataMap={reviewDataMap} />
         ) : (
           <SettingsView
             settings={settings}
