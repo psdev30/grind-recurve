@@ -106,6 +106,56 @@
     --sidebar-border: 222 47% 14%;
     --sidebar-ring: 173 80% 45%;
   }
+
+  .midnight {
+    --background: 220 60% 8%;
+    --foreground: 210 40% 98%;
+
+    --card: 220 55% 11%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 220 55% 13%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 200 100% 50%;
+    --primary-foreground: 220 60% 8%;
+
+    --secondary: 220 50% 18%;
+    --secondary-foreground: 210 40% 90%;
+
+    --muted: 220 50% 15%;
+    --muted-foreground: 215 30% 60%;
+
+    --accent: 200 100% 50%;
+    --accent-foreground: 220 60% 8%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 220 50% 20%;
+    --input: 220 50% 18%;
+    --ring: 200 100% 50%;
+
+    /* Custom tokens */
+    --easy: 142 76% 45%;
+    --easy-foreground: 142 76% 90%;
+    --medium: 38 92% 50%;
+    --medium-foreground: 38 92% 90%;
+    --hard: 0 84% 60%;
+    --hard-foreground: 0 84% 90%;
+
+    --success: 142 76% 45%;
+    --warning: 38 92% 50%;
+
+    --sidebar-background: 220 60% 8%;
+    --sidebar-foreground: 210 40% 90%;
+    --sidebar-primary: 200 100% 50%;
+    --sidebar-primary-foreground: 220 60% 8%;
+    --sidebar-accent: 220 50% 15%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 220 50% 18%;
+    --sidebar-ring: 200 100% 50%;
+  }
 }
 
 @layer base {
