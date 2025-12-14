@@ -1,8 +1,9 @@
 import { useState, useMemo } from 'react';
 import { ProblemCard } from './ProblemCard';
+import { PatternMasteryStats } from './PatternMasteryStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { allTopics, Topic } from '@/data/grind75';
-import { ChevronDown, ChevronRight, Filter } from 'lucide-react';
+import { ChevronDown, ChevronRight, Filter, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Select,
@@ -11,6 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 
 interface AllProblemsViewProps {
   problems: ProblemWithReview[];
@@ -25,6 +28,7 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProble
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set(['Array']));
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
+  const [topicFilter, setTopicFilter] = useState<Topic | null>(null);
 
   const toggleTopic = (topic: string) => {
     setExpandedTopics(prev => {
@@ -38,13 +42,24 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProble
     });
   };
 
+  const handleTopicQuickFilter = (topic: Topic) => {
+    if (topicFilter === topic) {
+      setTopicFilter(null);
+    } else {
+      setTopicFilter(topic);
+      // Auto-expand the selected topic
+      setExpandedTopics(prev => new Set([...prev, topic]));
+    }
+  };
+
   const filteredProblems = useMemo(() => {
     return problems.filter(p => {
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       if (difficultyFilter !== 'all' && p.difficulty !== difficultyFilter) return false;
+      if (topicFilter && p.topic !== topicFilter) return false;
       return true;
     });
-  }, [problems, statusFilter, difficultyFilter]);
+  }, [problems, statusFilter, difficultyFilter, topicFilter]);
 
   const problemsByTopic = useMemo(() => {
     const byTopic: Record<string, ProblemWithReview[]> = {};
@@ -66,107 +81,145 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProble
   }, [problemsByTopic]);
 
   return (
-    <div className="space-y-6">
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-4 p-4 bg-card rounded-xl border border-border">
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-muted-foreground" />
-          <span className="text-sm text-muted-foreground">Filter:</span>
-        </div>
-        
-        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-          <SelectTrigger className="w-[140px] bg-secondary border-0">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
-            <SelectItem value="new">New</SelectItem>
-            <SelectItem value="due">Due</SelectItem>
-            <SelectItem value="upcoming">Scheduled</SelectItem>
-            <SelectItem value="mastered">Mastered</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select value={difficultyFilter} onValueChange={(v) => setDifficultyFilter(v as DifficultyFilter)}>
-          <SelectTrigger className="w-[140px] bg-secondary border-0">
-            <SelectValue placeholder="Difficulty" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Difficulty</SelectItem>
-            <SelectItem value="Easy">Easy</SelectItem>
-            <SelectItem value="Medium">Medium</SelectItem>
-            <SelectItem value="Hard">Hard</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <span className="text-sm text-muted-foreground ml-auto">
-          {filteredProblems.length} problems
-        </span>
+    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      {/* Sidebar with Pattern Mastery */}
+      <div className="lg:col-span-1">
+        <PatternMasteryStats 
+          problems={problems} 
+          onTopicClick={handleTopicQuickFilter}
+          selectedTopic={topicFilter}
+        />
       </div>
 
-      {/* Topics */}
-      <div className="space-y-4">
-        {topicsWithProblems.map(topic => {
-          const topicProblems = problemsByTopic[topic];
-          const isExpanded = expandedTopics.has(topic);
-          const stats = getTopicStats(topicProblems);
+      {/* Main Content */}
+      <div className="lg:col-span-3 space-y-6">
+        {/* Filters */}
+        <div className="flex flex-wrap items-center gap-4 p-4 bg-card rounded-xl border border-border">
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-muted-foreground" />
+            <span className="text-sm text-muted-foreground">Filter:</span>
+          </div>
+          
+          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+            <SelectTrigger className="w-[140px] bg-secondary border-0">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent className="bg-popover">
+              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="new">New</SelectItem>
+              <SelectItem value="due">Due</SelectItem>
+              <SelectItem value="upcoming">Scheduled</SelectItem>
+              <SelectItem value="mastered">Mastered</SelectItem>
+            </SelectContent>
+          </Select>
 
-          return (
-            <div key={topic} className="rounded-xl border border-border overflow-hidden">
-              <button
-                onClick={() => toggleTopic(topic)}
-                className={cn(
-                  'w-full flex items-center justify-between p-4 bg-card hover:bg-secondary/50 transition-colors',
-                  isExpanded && 'border-b border-border'
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  {isExpanded ? (
-                    <ChevronDown className="w-5 h-5 text-muted-foreground" />
-                  ) : (
-                    <ChevronRight className="w-5 h-5 text-muted-foreground" />
+          <Select value={difficultyFilter} onValueChange={(v) => setDifficultyFilter(v as DifficultyFilter)}>
+            <SelectTrigger className="w-[140px] bg-secondary border-0">
+              <SelectValue placeholder="Difficulty" />
+            </SelectTrigger>
+            <SelectContent className="bg-popover">
+              <SelectItem value="all">All Difficulty</SelectItem>
+              <SelectItem value="Easy">Easy</SelectItem>
+              <SelectItem value="Medium">Medium</SelectItem>
+              <SelectItem value="Hard">Hard</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select 
+            value={topicFilter || 'all'} 
+            onValueChange={(v) => setTopicFilter(v === 'all' ? null : v as Topic)}
+          >
+            <SelectTrigger className="w-[180px] bg-secondary border-0">
+              <SelectValue placeholder="Topic" />
+            </SelectTrigger>
+            <SelectContent className="bg-popover max-h-[300px]">
+              <SelectItem value="all">All Topics</SelectItem>
+              {allTopics.map(topic => (
+                <SelectItem key={topic} value={topic}>{topic}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {topicFilter && (
+            <Badge 
+              variant="secondary" 
+              className="gap-1 cursor-pointer hover:bg-destructive/20"
+              onClick={() => setTopicFilter(null)}
+            >
+              {topicFilter}
+              <X className="w-3 h-3" />
+            </Badge>
+          )}
+
+          <span className="text-sm text-muted-foreground ml-auto">
+            {filteredProblems.length} problems
+          </span>
+        </div>
+
+        {/* Topics */}
+        <div className="space-y-4">
+          {topicsWithProblems.map(topic => {
+            const topicProblems = problemsByTopic[topic];
+            const isExpanded = expandedTopics.has(topic);
+            const stats = getTopicStats(topicProblems);
+
+            return (
+              <div key={topic} className="rounded-xl border border-border overflow-hidden">
+                <button
+                  onClick={() => toggleTopic(topic)}
+                  className={cn(
+                    'w-full flex items-center justify-between p-4 bg-card hover:bg-secondary/50 transition-colors',
+                    isExpanded && 'border-b border-border'
                   )}
-                  <h3 className="font-mono font-semibold">{topic}</h3>
-                  <span className="text-sm text-muted-foreground">
-                    {topicProblems.length} problems
-                  </span>
-                </div>
-                
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-24 bg-secondary rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-primary to-easy"
-                        style={{ width: `${stats.total > 0 ? (stats.completed / stats.total) * 100 : 0}%` }}
-                      />
-                    </div>
-                    <span className="text-sm font-mono text-muted-foreground">
-                      {stats.completed}/{stats.total}
+                >
+                  <div className="flex items-center gap-3">
+                    {isExpanded ? (
+                      <ChevronDown className="w-5 h-5 text-muted-foreground" />
+                    ) : (
+                      <ChevronRight className="w-5 h-5 text-muted-foreground" />
+                    )}
+                    <h3 className="font-mono font-semibold">{topic}</h3>
+                    <span className="text-sm text-muted-foreground">
+                      {topicProblems.length} problems
                     </span>
                   </div>
-                </div>
-              </button>
-
-              {isExpanded && (
-                <div className="p-4 space-y-3 bg-background/50">
-                  {topicProblems.map((problem, index) => (
-                    <div
-                      key={problem.id}
-                      className="animate-fade-in"
-                      style={{ animationDelay: `${index * 30}ms` }}
-                    >
-                      <ProblemCard
-                        problem={problem}
-                        onReview={onReview}
-                        onUpdateNotes={onUpdateNotes}
-                      />
+                  
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2">
+                      <div className="h-2 w-24 bg-secondary rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-primary to-easy"
+                          style={{ width: `${stats.total > 0 ? (stats.completed / stats.total) * 100 : 0}%` }}
+                        />
+                      </div>
+                      <span className="text-sm font-mono text-muted-foreground">
+                        {stats.completed}/{stats.total}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+                  </div>
+                </button>
+
+                {isExpanded && (
+                  <div className="p-4 space-y-3 bg-background/50">
+                    {topicProblems.map((problem, index) => (
+                      <div
+                        key={problem.id}
+                        className="animate-fade-in"
+                        style={{ animationDelay: `${index * 30}ms` }}
+                      >
+                        <ProblemCard
+                          problem={problem}
+                          onReview={onReview}
+                          onUpdateNotes={onUpdateNotes}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
