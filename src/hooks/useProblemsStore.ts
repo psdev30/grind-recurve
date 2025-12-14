@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ReviewData, calculateNextReview, getReviewStatus, calculateProblemEffort, EFFORT_POINTS } from '@/lib/spacedRepetition';
 import { grind75Problems, Problem, Difficulty } from '@/data/grind75';
 import { Settings } from './useSettings';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { toast } from 'sonner';
 
 export type { ReviewData };
 
@@ -18,11 +19,77 @@ export const useProblemsStore = () => {
   const { user } = useAuth();
   const [reviewDataMap, setReviewDataMap] = useState<Record<number, ReviewData>>({});
   const [loading, setLoading] = useState(true);
+  const hasMigrated = useRef(false);
+
+  // Migrate localStorage data to cloud on first login
+  const migrateLocalStorageToCloud = useCallback(async (userId: string) => {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (!stored) return;
+
+    try {
+      const localData: Record<number, ReviewData> = JSON.parse(stored);
+      const entries = Object.entries(localData);
+      
+      if (entries.length === 0) return;
+
+      // Check if user already has cloud data
+      const { data: existingData } = await supabase
+        .from('problem_progress')
+        .select('id')
+        .eq('user_id', userId)
+        .limit(1);
+
+      if (existingData && existingData.length > 0) {
+        // User already has cloud data, don't overwrite
+        return;
+      }
+
+      // Migrate each problem
+      const upsertData = entries.map(([idStr, reviewData]) => {
+        const problemId = parseInt(idStr);
+        const problem = grind75Problems.find(p => p.id === problemId);
+        if (!problem) return null;
+
+        return {
+          user_id: userId,
+          problem_name: problem.name,
+          score: reviewData.score,
+          time_spent: reviewData.timeSpentSeconds || reviewData.totalTimeSpent || 0,
+          notes: reviewData.notes || '',
+          last_reviewed: reviewData.lastReviewed || null,
+          next_review: reviewData.nextReview || null,
+          review_count: reviewData.reviewCount || 0,
+        };
+      }).filter(Boolean);
+
+      if (upsertData.length > 0) {
+        const { error } = await supabase
+          .from('problem_progress')
+          .upsert(upsertData as any[], { onConflict: 'user_id,problem_name' });
+
+        if (error) {
+          console.error('Error migrating data:', error);
+        } else {
+          toast.success(`Migrated ${upsertData.length} problems to cloud!`);
+          // Clear localStorage after successful migration
+          localStorage.removeItem(STORAGE_KEY);
+        }
+      }
+    } catch (e) {
+      console.error('Failed to migrate localStorage data:', e);
+    }
+  }, []);
 
   // Load from database or localStorage
   useEffect(() => {
     const loadData = async () => {
       if (user) {
+        // Migrate localStorage data on first login
+        if (!hasMigrated.current) {
+          hasMigrated.current = true;
+          await migrateLocalStorageToCloud(user.id);
+        }
+
         // Load from database
         const { data, error } = await supabase
           .from('problem_progress')
@@ -54,6 +121,7 @@ export const useProblemsStore = () => {
           setReviewDataMap(map);
         }
       } else {
+        hasMigrated.current = false;
         // Load from localStorage for non-authenticated users
         const stored = localStorage.getItem(STORAGE_KEY);
         if (stored) {
@@ -68,7 +136,7 @@ export const useProblemsStore = () => {
     };
 
     loadData();
-  }, [user]);
+  }, [user, migrateLocalStorageToCloud]);
 
   // Save to localStorage for non-authenticated users
   useEffect(() => {

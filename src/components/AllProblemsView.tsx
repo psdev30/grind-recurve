@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { ProblemCard } from './ProblemCard';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
-import { totalWeeks } from '@/data/grind75';
+import { allTopics, Topic } from '@/data/grind75';
 import { ChevronDown, ChevronRight, Filter } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -22,17 +22,17 @@ type StatusFilter = 'all' | 'new' | 'due' | 'upcoming' | 'mastered';
 type DifficultyFilter = 'all' | 'Easy' | 'Medium' | 'Hard';
 
 export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProblemsViewProps) => {
-  const [expandedWeeks, setExpandedWeeks] = useState<Set<number>>(new Set([1]));
+  const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set(['Array']));
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
 
-  const toggleWeek = (week: number) => {
-    setExpandedWeeks(prev => {
+  const toggleTopic = (topic: string) => {
+    setExpandedTopics(prev => {
       const next = new Set(prev);
-      if (next.has(week)) {
-        next.delete(week);
+      if (next.has(topic)) {
+        next.delete(topic);
       } else {
-        next.add(week);
+        next.add(topic);
       }
       return next;
     });
@@ -46,19 +46,24 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProble
     });
   }, [problems, statusFilter, difficultyFilter]);
 
-  const problemsByWeek = useMemo(() => {
-    const byWeek: Record<number, ProblemWithReview[]> = {};
-    for (let i = 1; i <= totalWeeks; i++) {
-      byWeek[i] = filteredProblems.filter(p => p.week === i);
+  const problemsByTopic = useMemo(() => {
+    const byTopic: Record<string, ProblemWithReview[]> = {};
+    for (const topic of allTopics) {
+      byTopic[topic] = filteredProblems.filter(p => p.topic === topic);
     }
-    return byWeek;
+    return byTopic;
   }, [filteredProblems]);
 
-  const getWeekStats = (weekProblems: ProblemWithReview[]) => {
-    const completed = weekProblems.filter(p => p.status !== 'new').length;
-    const mastered = weekProblems.filter(p => p.status === 'mastered').length;
-    return { total: weekProblems.length, completed, mastered };
+  const getTopicStats = (topicProblems: ProblemWithReview[]) => {
+    const completed = topicProblems.filter(p => p.status !== 'new').length;
+    const mastered = topicProblems.filter(p => p.status === 'mastered').length;
+    return { total: topicProblems.length, completed, mastered };
   };
+
+  // Get topics that have problems after filtering
+  const topicsWithProblems = useMemo(() => {
+    return allTopics.filter(topic => problemsByTopic[topic]?.length > 0);
+  }, [problemsByTopic]);
 
   return (
     <div className="space-y-6">
@@ -99,19 +104,17 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProble
         </span>
       </div>
 
-      {/* Weeks */}
+      {/* Topics */}
       <div className="space-y-4">
-        {Array.from({ length: totalWeeks }, (_, i) => i + 1).map(week => {
-          const weekProblems = problemsByWeek[week];
-          const isExpanded = expandedWeeks.has(week);
-          const stats = getWeekStats(weekProblems);
-
-          if (weekProblems.length === 0) return null;
+        {topicsWithProblems.map(topic => {
+          const topicProblems = problemsByTopic[topic];
+          const isExpanded = expandedTopics.has(topic);
+          const stats = getTopicStats(topicProblems);
 
           return (
-            <div key={week} className="rounded-xl border border-border overflow-hidden">
+            <div key={topic} className="rounded-xl border border-border overflow-hidden">
               <button
-                onClick={() => toggleWeek(week)}
+                onClick={() => toggleTopic(topic)}
                 className={cn(
                   'w-full flex items-center justify-between p-4 bg-card hover:bg-secondary/50 transition-colors',
                   isExpanded && 'border-b border-border'
@@ -123,9 +126,9 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProble
                   ) : (
                     <ChevronRight className="w-5 h-5 text-muted-foreground" />
                   )}
-                  <h3 className="font-mono font-semibold">Week {week}</h3>
+                  <h3 className="font-mono font-semibold">{topic}</h3>
                   <span className="text-sm text-muted-foreground">
-                    {weekProblems.length} problems
+                    {topicProblems.length} problems
                   </span>
                 </div>
                 
@@ -146,7 +149,7 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProble
 
               {isExpanded && (
                 <div className="p-4 space-y-3 bg-background/50">
-                  {weekProblems.map((problem, index) => (
+                  {topicProblems.map((problem, index) => (
                     <div
                       key={problem.id}
                       className="animate-fade-in"
