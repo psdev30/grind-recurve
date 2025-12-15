@@ -4,6 +4,15 @@
 import { Difficulty } from '@/data/grind75';
 import { Settings } from '@/hooks/useSettings';
 
+export interface NoteEntry {
+  date: string;
+  notes: string;
+  score: number;
+  timeSpent: number;
+  timeComplexity: string;
+  spaceComplexity: string;
+}
+
 export interface ReviewData {
   problemId: number;
   lastReviewed: string; // ISO date
@@ -15,6 +24,8 @@ export interface ReviewData {
   spaceComplexity: string;
   timeSpentSeconds?: number; // Track time spent on this problem
   totalTimeSpent?: number; // Cumulative time across all reviews
+  notesHistory?: NoteEntry[]; // History of all notes
+  codeSolution?: string; // User's code solution
 }
 
 // Effort points for each difficulty (used for smart daily selection)

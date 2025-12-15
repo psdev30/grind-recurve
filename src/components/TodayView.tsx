@@ -1,7 +1,7 @@
 import { ProblemCard } from './ProblemCard';
 import { StatsCard } from './StatsCard';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
-import { Target, Flame, CheckCircle, Clock, Timer, Zap } from 'lucide-react';
+import { Target, Flame, CheckCircle, Clock, Timer, Zap, TrendingDown } from 'lucide-react';
 import { formatTime } from '@/lib/spacedRepetition';
 import { Difficulty } from '@/data/grind75';
 
@@ -16,12 +16,19 @@ interface TodayViewProps {
     completed: number;
   };
   timeStats: Record<Difficulty, number>;
-  effort: { used: number; budget: number };
-  onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
-  onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string) => void;
+  effortStats: { 
+    used: number; 
+    remaining: number;
+    total: number;
+    budget: number;
+    completedCount: number;
+    remainingCount: number;
+  };
+  onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string, codeSolution?: string) => void;
+  onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
 }
 
-export const TodayView = ({ todaysProblems, stats, timeStats, effort, onReview, onUpdateNotes }: TodayViewProps) => {
+export const TodayView = ({ todaysProblems, stats, timeStats, effortStats, onReview, onUpdateNotes }: TodayViewProps) => {
   const dueCount = todaysProblems.filter(p => p.status === 'due').length;
   const newCount = todaysProblems.filter(p => p.status === 'new').length;
 
@@ -31,19 +38,24 @@ export const TodayView = ({ todaysProblems, stats, timeStats, effort, onReview, 
     return acc;
   }, {} as Record<Difficulty, number>);
 
+  // Get the current topic focus
+  const currentTopic = todaysProblems.find(p => p.status === 'new')?.topic;
+
   return (
     <div className="space-y-8">
       {/* Hero Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatsCard
-          label="Today's Problems"
-          value={todaysProblems.length}
+          label="Problems Left"
+          value={effortStats.remainingCount}
+          subtitle={effortStats.completedCount > 0 ? `${effortStats.completedCount} done today` : undefined}
           icon={<Target className="w-5 h-5" />}
           color="primary"
         />
         <StatsCard
-          label="Effort Budget"
-          value={`${Math.round(effort.used)}/${effort.budget}`}
+          label="Effort Remaining"
+          value={`${Math.round(effortStats.remaining)}/${effortStats.budget}`}
+          subtitle={effortStats.used > 0 ? `${Math.round(effortStats.used)} used` : undefined}
           icon={<Zap className="w-5 h-5" />}
           color="warning"
         />
@@ -60,6 +72,20 @@ export const TodayView = ({ todaysProblems, stats, timeStats, effort, onReview, 
           color="success"
         />
       </div>
+
+      {/* Current Topic Focus */}
+      {currentTopic && (
+        <div className="bg-primary/10 border border-primary/20 rounded-xl p-4">
+          <div className="flex items-center gap-2">
+            <Target className="w-5 h-5 text-primary" />
+            <span className="text-sm font-medium text-primary">Today's Focus:</span>
+            <span className="font-mono font-bold text-primary">{currentTopic}</span>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            New problems are grouped by topic for focused pattern learning.
+          </p>
+        </div>
+      )}
 
       {/* Average Times by Difficulty */}
       {(timeStats.Easy > 0 || timeStats.Medium > 0 || timeStats.Hard > 0) && (
@@ -94,7 +120,9 @@ export const TodayView = ({ todaysProblems, stats, timeStats, effort, onReview, 
       {/* Today's Problems */}
       <div>
         <div className="flex items-center gap-3 mb-4 flex-wrap">
-          <h2 className="text-xl font-mono font-semibold">Today's Practice</h2>
+          <h2 className="text-xl font-mono font-semibold">
+            {effortStats.remainingCount === 0 ? "All Done!" : "Problems Left"}
+          </h2>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             {dueCount > 0 && <span>{dueCount} review{dueCount > 1 ? 's' : ''}</span>}
             {dueCount > 0 && newCount > 0 && <span>·</span>}
