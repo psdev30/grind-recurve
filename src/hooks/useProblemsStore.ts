@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ReviewData, calculateNextReview, getReviewStatus, calculateProblemEffort, EFFORT_POINTS } from '@/lib/spacedRepetition';
-import { grind75Problems, Problem, Difficulty } from '@/data/grind75';
+import { ReviewData, NoteEntry, calculateNextReview, getReviewStatus, calculateProblemEffort, EFFORT_POINTS } from '@/lib/spacedRepetition';
+import { grind75Problems, Problem, Difficulty, Topic } from '@/data/grind75';
 import { Settings } from './useSettings';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,17 +9,50 @@ import { toast } from 'sonner';
 export type { ReviewData };
 
 const STORAGE_KEY = 'grind75-review-data';
+const COMPLETED_TODAY_KEY = 'grind75-completed-today';
 
 export interface ProblemWithReview extends Problem {
   reviewData?: ReviewData;
   status: 'new' | 'due' | 'upcoming' | 'mastered';
 }
 
+// Get today's date string for tracking daily completions
+const getTodayString = () => new Date().toISOString().split('T')[0];
+
+// Load completed problems for today from localStorage
+const loadCompletedToday = (): Set<number> => {
+  const stored = localStorage.getItem(COMPLETED_TODAY_KEY);
+  if (!stored) return new Set();
+  try {
+    const { date, ids } = JSON.parse(stored);
+    if (date === getTodayString()) {
+      return new Set(ids);
+    }
+  } catch (e) {
+    console.error('Failed to parse completed today:', e);
+  }
+  return new Set();
+};
+
+// Save completed problems for today to localStorage
+const saveCompletedToday = (ids: Set<number>) => {
+  localStorage.setItem(COMPLETED_TODAY_KEY, JSON.stringify({
+    date: getTodayString(),
+    ids: Array.from(ids)
+  }));
+};
+
 export const useProblemsStore = () => {
   const { user } = useAuth();
   const [reviewDataMap, setReviewDataMap] = useState<Record<number, ReviewData>>({});
   const [loading, setLoading] = useState(true);
+  const [completedToday, setCompletedToday] = useState<Set<number>>(() => loadCompletedToday());
   const hasMigrated = useRef(false);
+
+  // Save completedToday to localStorage whenever it changes
+  useEffect(() => {
+    saveCompletedToday(completedToday);
+  }, [completedToday]);
 
   // Migrate localStorage data to cloud on first login
   const migrateLocalStorageToCloud = useCallback(async (userId: string) => {
@@ -59,6 +92,10 @@ export const useProblemsStore = () => {
           last_reviewed: reviewData.lastReviewed || null,
           next_review: reviewData.nextReview || null,
           review_count: reviewData.reviewCount || 0,
+          time_complexity: reviewData.timeComplexity || '',
+          space_complexity: reviewData.spaceComplexity || '',
+          code_solution: reviewData.codeSolution || '',
+          notes_history: reviewData.notesHistory || [],
         };
       }).filter(Boolean);
 
@@ -111,10 +148,12 @@ export const useProblemsStore = () => {
                 reviewCount: row.review_count || 0,
                 nextReview: row.next_review || '',
                 notes: row.notes || '',
-                timeComplexity: '',
-                spaceComplexity: '',
+                timeComplexity: (row as any).time_complexity || '',
+                spaceComplexity: (row as any).space_complexity || '',
                 timeSpentSeconds: row.time_spent || 0,
                 totalTimeSpent: row.time_spent || 0,
+                codeSolution: (row as any).code_solution || '',
+                notesHistory: (row as any).notes_history || [],
               };
             }
           });
@@ -151,7 +190,8 @@ export const useProblemsStore = () => {
     timeSpentSeconds: number,
     notes?: string,
     timeComplexity?: string,
-    spaceComplexity?: string
+    spaceComplexity?: string,
+    codeSolution?: string
   ) => {
     const problem = grind75Problems.find(p => p.id === problemId);
     if (!problem) return;
@@ -161,23 +201,41 @@ export const useProblemsStore = () => {
     const nextReview = calculateNextReview(score, reviewCount);
     const totalTimeSpent = (existing?.totalTimeSpent || 0) + timeSpentSeconds;
 
+    // Create note entry for history
+    const newNoteEntry: NoteEntry = {
+      date: new Date().toISOString(),
+      notes: notes || '',
+      score,
+      timeSpent: timeSpentSeconds,
+      timeComplexity: timeComplexity || '',
+      spaceComplexity: spaceComplexity || '',
+    };
+
+    // Add to notes history (prepend to show newest first)
+    const notesHistory = [newNoteEntry, ...(existing?.notesHistory || [])];
+
     const newReviewData: ReviewData = {
       problemId,
       lastReviewed: new Date().toISOString(),
       score,
       reviewCount,
       nextReview: nextReview.toISOString(),
-      notes: notes ?? existing?.notes ?? '',
+      notes: notes || '',
       timeComplexity: timeComplexity ?? existing?.timeComplexity ?? '',
       spaceComplexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
       timeSpentSeconds,
       totalTimeSpent,
+      notesHistory,
+      codeSolution: codeSolution ?? existing?.codeSolution ?? '',
     };
 
     setReviewDataMap(prev => ({
       ...prev,
       [problemId]: newReviewData,
     }));
+
+    // Mark as completed today
+    setCompletedToday(prev => new Set([...prev, problemId]));
 
     // Save to database if authenticated
     if (user) {
@@ -188,10 +246,14 @@ export const useProblemsStore = () => {
           problem_name: problem.name,
           score,
           time_spent: timeSpentSeconds,
-          notes: notes ?? existing?.notes ?? '',
+          notes: notes || '',
           last_reviewed: new Date().toISOString(),
           next_review: nextReview.toISOString(),
           review_count: reviewCount,
+          time_complexity: timeComplexity ?? existing?.timeComplexity ?? '',
+          space_complexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
+          code_solution: codeSolution ?? existing?.codeSolution ?? '',
+          notes_history: notesHistory,
         }, {
           onConflict: 'user_id,problem_name',
         });
@@ -206,32 +268,77 @@ export const useProblemsStore = () => {
     problemId: number,
     notes: string,
     timeComplexity: string,
-    spaceComplexity: string
+    spaceComplexity: string,
+    codeSolution?: string
   ) => {
     const problem = grind75Problems.find(p => p.id === problemId);
     const existing = reviewDataMap[problemId];
-    if (!existing || !problem) return;
+    
+    // Allow updating code solution even without existing review data
+    const currentData = existing || {
+      problemId,
+      lastReviewed: '',
+      score: 0,
+      reviewCount: 0,
+      nextReview: '',
+      notes: '',
+      timeComplexity: '',
+      spaceComplexity: '',
+      notesHistory: [],
+      codeSolution: '',
+    };
 
     setReviewDataMap(prev => ({
       ...prev,
       [problemId]: {
-        ...existing,
+        ...currentData,
         notes,
         timeComplexity,
         spaceComplexity,
+        codeSolution: codeSolution ?? currentData.codeSolution,
       }
     }));
 
     // Save to database if authenticated
-    if (user) {
-      const { error } = await supabase
-        .from('problem_progress')
-        .update({ notes })
-        .eq('user_id', user.id)
-        .eq('problem_name', problem.name);
+    if (user && problem) {
+      const updateData: any = { 
+        notes,
+        time_complexity: timeComplexity,
+        space_complexity: spaceComplexity,
+      };
+      
+      if (codeSolution !== undefined) {
+        updateData.code_solution = codeSolution;
+      }
 
-      if (error) {
-        console.error('Error saving notes:', error);
+      if (existing) {
+        const { error } = await supabase
+          .from('problem_progress')
+          .update(updateData)
+          .eq('user_id', user.id)
+          .eq('problem_name', problem.name);
+
+        if (error) {
+          console.error('Error saving notes:', error);
+        }
+      } else {
+        // Create new record if it doesn't exist
+        const { error } = await supabase
+          .from('problem_progress')
+          .insert({
+            user_id: user.id,
+            problem_name: problem.name,
+            ...updateData,
+            score: 0,
+            review_count: 0,
+            notes_history: [],
+          }, {
+            onConflict: 'user_id,problem_name',
+          });
+
+        if (error) {
+          console.error('Error saving notes:', error);
+        }
       }
     }
   }, [reviewDataMap, user]);
@@ -262,14 +369,33 @@ export const useProblemsStore = () => {
         return scoreA - scoreB;
       });
 
-    // Priority 2: New problems - balance difficulty
-    const newProblems = problems
+    // Priority 2: New problems - GROUP BY TOPIC for focused learning
+    // First, find the next topic to work on (the one with most new problems that's earliest in curriculum)
+    const newProblemsByTopic = new Map<Topic, ProblemWithReview[]>();
+    problems
       .filter(p => p.status === 'new')
-      .sort((a, b) => {
-        if (a.week !== b.week) return a.week - b.week;
-        const diffOrder: Record<Difficulty, number> = { Easy: 1, Medium: 2, Hard: 3 };
-        return diffOrder[a.difficulty] - diffOrder[b.difficulty];
+      .forEach(p => {
+        const existing = newProblemsByTopic.get(p.topic) || [];
+        newProblemsByTopic.set(p.topic, [...existing, p]);
       });
+
+    // Get topics in order they appear in the curriculum (by earliest week of a problem in that topic)
+    const topicsInOrder = Array.from(newProblemsByTopic.entries())
+      .sort((a, b) => {
+        const minWeekA = Math.min(...a[1].map(p => p.week));
+        const minWeekB = Math.min(...b[1].map(p => p.week));
+        return minWeekA - minWeekB;
+      });
+
+    // Pick problems from the FIRST topic with new problems (focused learning)
+    const currentTopic = topicsInOrder[0]?.[0];
+    const newProblems = currentTopic 
+      ? (newProblemsByTopic.get(currentTopic) || []).sort((a, b) => {
+          if (a.week !== b.week) return a.week - b.week;
+          const diffOrder: Record<Difficulty, number> = { Easy: 1, Medium: 2, Hard: 3 };
+          return diffOrder[a.difficulty] - diffOrder[b.difficulty];
+        })
+      : [];
 
     const todaysProblems: ProblemWithReview[] = [];
     
@@ -283,7 +409,7 @@ export const useProblemsStore = () => {
       if (remainingBudget <= 0) break;
     }
 
-    // Fill with new problems if budget remains
+    // Fill with new problems if budget remains (from same topic)
     const difficultyCount: Record<Difficulty, number> = { Easy: 0, Medium: 0, Hard: 0 };
     todaysProblems.forEach(p => difficultyCount[p.difficulty]++);
 
@@ -303,6 +429,37 @@ export const useProblemsStore = () => {
 
     return todaysProblems;
   }, [getProblemsWithReview]);
+
+  // Get remaining problems (excluding completed today)
+  const getRemainingTodaysProblems = useCallback((settings: Settings): ProblemWithReview[] => {
+    const allTodaysProblems = getTodaysProblems(settings);
+    return allTodaysProblems.filter(p => !completedToday.has(p.id));
+  }, [getTodaysProblems, completedToday]);
+
+  // Get effort stats for today (used vs remaining)
+  const getTodaysEffortStats = useCallback((settings: Settings) => {
+    const allProblems = getTodaysProblems(settings);
+    const remaining = getRemainingTodaysProblems(settings);
+    
+    const totalPlanned = allProblems.reduce((sum, p) => {
+      return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
+    }, 0);
+    
+    const remainingEffort = remaining.reduce((sum, p) => {
+      return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
+    }, 0);
+
+    const usedEffort = totalPlanned - remainingEffort;
+    
+    return { 
+      used: usedEffort, 
+      remaining: remainingEffort,
+      total: totalPlanned,
+      budget: settings.dailyEffortBudget,
+      completedCount: completedToday.size,
+      remainingCount: remaining.length
+    };
+  }, [getTodaysProblems, getRemainingTodaysProblems, completedToday]);
 
   const getStats = useCallback(() => {
     const problems = getProblemsWithReview();
@@ -349,7 +506,9 @@ export const useProblemsStore = () => {
 
   const resetProgress = useCallback(async () => {
     setReviewDataMap({});
+    setCompletedToday(new Set());
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(COMPLETED_TODAY_KEY);
     
     if (user) {
       const { error } = await supabase
@@ -370,10 +529,13 @@ export const useProblemsStore = () => {
   return {
     reviewDataMap,
     loading,
+    completedToday,
     updateReview,
     updateNotes,
     getProblemsWithReview,
     getTodaysProblems,
+    getRemainingTodaysProblems,
+    getTodaysEffortStats,
     getStats,
     getTimeStats,
     getTodaysEffort,

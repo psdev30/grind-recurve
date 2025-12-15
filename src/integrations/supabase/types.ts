@@ -16,40 +16,52 @@ export type Database = {
     Tables: {
       problem_progress: {
         Row: {
+          code_solution: string | null
           created_at: string
           id: string
           last_reviewed: string | null
           next_review: string | null
           notes: string | null
+          notes_history: Json | null
           problem_name: string
           review_count: number | null
           score: number | null
+          space_complexity: string | null
+          time_complexity: string | null
           time_spent: number | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          code_solution?: string | null
           created_at?: string
           id?: string
           last_reviewed?: string | null
           next_review?: string | null
           notes?: string | null
+          notes_history?: Json | null
           problem_name: string
           review_count?: number | null
           score?: number | null
+          space_complexity?: string | null
+          time_complexity?: string | null
           time_spent?: number | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          code_solution?: string | null
           created_at?: string
           id?: string
           last_reviewed?: string | null
           next_review?: string | null
           notes?: string | null
+          notes_history?: Json | null
           problem_name?: string
           review_count?: number | null
           score?: number | null
+          space_complexity?: string | null
+          time_complexity?: string | null
           time_spent?: number | null
           updated_at?: string
           user_id?: string

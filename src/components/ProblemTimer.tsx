@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Play, Pause, RotateCcw } from 'lucide-react';
 import { formatTime } from '@/lib/spacedRepetition';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,12 @@ interface ProblemTimerProps {
 export const ProblemTimer = ({ onTimeUpdate, initialTime = 0 }: ProblemTimerProps) => {
   const [seconds, setSeconds] = useState(initialTime);
   const [isRunning, setIsRunning] = useState(false);
+  const onTimeUpdateRef = useRef(onTimeUpdate);
+
+  // Keep the ref updated
+  useEffect(() => {
+    onTimeUpdateRef.current = onTimeUpdate;
+  }, [onTimeUpdate]);
 
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
@@ -20,7 +26,7 @@ export const ProblemTimer = ({ onTimeUpdate, initialTime = 0 }: ProblemTimerProp
       interval = setInterval(() => {
         setSeconds(prev => {
           const newTime = prev + 1;
-          onTimeUpdate(newTime);
+          onTimeUpdateRef.current(newTime);
           return newTime;
         });
       }, 1000);
@@ -29,17 +35,17 @@ export const ProblemTimer = ({ onTimeUpdate, initialTime = 0 }: ProblemTimerProp
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isRunning, onTimeUpdate]);
+  }, [isRunning]);
 
-  const handleToggle = () => {
-    setIsRunning(!isRunning);
-  };
+  const handleToggle = useCallback(() => {
+    setIsRunning(prev => !prev);
+  }, []);
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     setSeconds(0);
     setIsRunning(false);
-    onTimeUpdate(0);
-  };
+    onTimeUpdateRef.current(0);
+  }, []);
 
   return (
     <div className="flex items-center gap-3">

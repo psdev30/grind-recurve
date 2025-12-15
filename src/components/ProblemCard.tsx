@@ -1,23 +1,25 @@
 import { useState, useCallback } from 'react';
-import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen } from 'lucide-react';
+import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
 import { ScoreSelector } from './ScoreSelector';
 import { ProblemTimer } from './ProblemTimer';
 import { EffortBadge } from './EffortBadge';
-import { getDaysUntilReview, formatTime, EFFORT_POINTS, calculateProblemEffort } from '@/lib/spacedRepetition';
+import { CodeEditor } from './CodeEditor';
+import { getDaysUntilReview, formatTime, EFFORT_POINTS, calculateProblemEffort, NoteEntry } from '@/lib/spacedRepetition';
 import { getNeetCodeUrl, getNeetCodeVideoUrl } from '@/lib/neetcodeUrls';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 interface ProblemCardProps {
   problem: ProblemWithReview;
-  onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
-  onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string) => void;
+  onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string, codeSolution?: string) => void;
+  onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
   showWeek?: boolean;
   isExpanded?: boolean;
 }
@@ -25,9 +27,10 @@ interface ProblemCardProps {
 export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false, isExpanded: defaultExpanded = false }: ProblemCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [selectedScore, setSelectedScore] = useState<number | undefined>();
-  const [notes, setNotes] = useState(problem.reviewData?.notes || '');
+  const [notes, setNotes] = useState('');
   const [timeComplexity, setTimeComplexity] = useState(problem.reviewData?.timeComplexity || '');
   const [spaceComplexity, setSpaceComplexity] = useState(problem.reviewData?.spaceComplexity || '');
+  const [codeSolution, setCodeSolution] = useState(problem.reviewData?.codeSolution || '');
   const [timeSpent, setTimeSpent] = useState(0);
 
   const handleTimeUpdate = useCallback((seconds: number) => {
@@ -36,14 +39,17 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
 
   const handleSubmitReview = () => {
     if (selectedScore) {
-      onReview(problem.id, selectedScore, timeSpent, notes, timeComplexity, spaceComplexity);
+      // Only update code solution if the user actually entered new code
+      const finalCodeSolution = codeSolution || problem.reviewData?.codeSolution;
+      onReview(problem.id, selectedScore, timeSpent, notes, timeComplexity, spaceComplexity, finalCodeSolution);
       setSelectedScore(undefined);
       setTimeSpent(0);
+      setNotes(''); // Clear notes for next attempt
     }
   };
 
-  const handleSaveNotes = () => {
-    onUpdateNotes(problem.id, notes, timeComplexity, spaceComplexity);
+  const handleSaveCodeSolution = () => {
+    onUpdateNotes(problem.id, problem.reviewData?.notes || '', timeComplexity, spaceComplexity, codeSolution);
   };
 
   const daysUntilReview = problem.reviewData ? getDaysUntilReview(problem.reviewData.nextReview) : null;
@@ -51,6 +57,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
   const actualEffort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status);
   const isNew = problem.status === 'new';
   const isLowScore = problem.reviewData ? problem.reviewData.score <= 2 : false;
+  const notesHistory = problem.reviewData?.notesHistory || [];
 
   return (
     <div
@@ -72,11 +79,9 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
               <h3 className="font-medium text-foreground truncate">
                 {problem.name}
               </h3>
-              {showWeek && (
-                <span className="text-xs text-muted-foreground font-mono">
-                  Week {problem.week}
-                </span>
-              )}
+              <span className="text-xs px-2 py-0.5 rounded bg-secondary text-muted-foreground font-mono">
+                {problem.topic}
+              </span>
             </div>
             <div className="flex items-center gap-3 mt-1">
               <DifficultyBadge difficulty={problem.difficulty} />
@@ -128,9 +133,10 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
           <div className="border-t border-border pt-4" />
           
           <Tabs defaultValue="practice" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-4">
+            <TabsList className="grid w-full grid-cols-3 mb-4">
               <TabsTrigger value="practice">Practice</TabsTrigger>
               <TabsTrigger value="solution">Solution</TabsTrigger>
+              <TabsTrigger value="code">My Code</TabsTrigger>
             </TabsList>
             
             <TabsContent value="practice" className="space-y-4">
@@ -201,26 +207,20 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
                 </div>
               </div>
 
-              {/* Notes */}
+              {/* Notes for this attempt */}
               <div>
-                <label className="text-sm text-muted-foreground mb-1 block">Notes & Approach</label>
+                <label className="text-sm text-muted-foreground mb-1 block">Notes for this attempt</label>
                 <Textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Write your notes about the approach, edge cases, patterns used..."
-                  className="min-h-[100px] bg-secondary border-0 resize-none"
+                  className="min-h-[100px] bg-secondary border-0 resize-none font-mono text-sm"
+                  style={{ 
+                    tabSize: 4,
+                    fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
+                  }}
                 />
               </div>
-
-              {problem.reviewData && (
-                <Button
-                  onClick={handleSaveNotes}
-                  variant="outline"
-                  size="sm"
-                >
-                  Save Notes
-                </Button>
-              )}
 
               {/* Score and Submit */}
               <div className="border-t border-border pt-4">
@@ -285,25 +285,92 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
                 </div>
               </div>
               
+              {/* Notes History */}
               <div className="bg-secondary/50 rounded-lg p-4">
-                <h4 className="font-medium text-foreground mb-2">Your Notes</h4>
-                {notes ? (
-                  <p className="text-sm text-muted-foreground whitespace-pre-wrap">{notes}</p>
+                <h4 className="font-medium text-foreground mb-3 flex items-center gap-2">
+                  <History className="w-4 h-4" />
+                  Your Notes History
+                </h4>
+                {notesHistory.length > 0 ? (
+                  <Accordion type="single" collapsible className="w-full">
+                    {notesHistory.map((entry, index) => (
+                      <AccordionItem key={index} value={`item-${index}`} className="border-border">
+                        <AccordionTrigger className="text-sm py-2">
+                          <div className="flex items-center gap-3">
+                            <span className="text-muted-foreground">
+                              {new Date(entry.date).toLocaleDateString()}
+                            </span>
+                            <span className="font-mono text-xs bg-primary/20 text-primary px-2 py-0.5 rounded">
+                              Score: {entry.score}/5
+                            </span>
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {formatTime(entry.timeSpent)}
+                            </span>
+                          </div>
+                        </AccordionTrigger>
+                        <AccordionContent>
+                          <div className="space-y-2 text-sm">
+                            {(entry.timeComplexity || entry.spaceComplexity) && (
+                              <div className="flex gap-4 font-mono text-xs text-muted-foreground">
+                                {entry.timeComplexity && <span>Time: {entry.timeComplexity}</span>}
+                                {entry.spaceComplexity && <span>Space: {entry.spaceComplexity}</span>}
+                              </div>
+                            )}
+                            <pre className="whitespace-pre-wrap font-mono text-sm bg-secondary p-3 rounded">
+                              {entry.notes || 'No notes for this attempt.'}
+                            </pre>
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+                    ))}
+                  </Accordion>
                 ) : (
                   <p className="text-sm text-muted-foreground italic">
-                    No notes yet. Add notes in the Practice tab.
+                    No notes yet. Complete reviews to build your notes history.
                   </p>
                 )}
-                {(timeComplexity || spaceComplexity) && (
-                  <div className="flex gap-4 mt-3 text-sm">
-                    {timeComplexity && (
-                      <span className="font-mono">Time: {timeComplexity}</span>
+              </div>
+              
+              {/* Complexity Summary */}
+              {(problem.reviewData?.timeComplexity || problem.reviewData?.spaceComplexity) && (
+                <div className="bg-secondary/50 rounded-lg p-4">
+                  <h4 className="font-medium text-foreground mb-2">Current Complexity</h4>
+                  <div className="flex gap-4 text-sm font-mono">
+                    {problem.reviewData.timeComplexity && (
+                      <span>Time: {problem.reviewData.timeComplexity}</span>
                     )}
-                    {spaceComplexity && (
-                      <span className="font-mono">Space: {spaceComplexity}</span>
+                    {problem.reviewData.spaceComplexity && (
+                      <span>Space: {problem.reviewData.spaceComplexity}</span>
                     )}
                   </div>
-                )}
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="code" className="space-y-4">
+              <div className="bg-secondary/50 rounded-lg p-4">
+                <h4 className="font-medium text-foreground mb-3 flex items-center gap-2">
+                  <Code className="w-4 h-4" />
+                  My Solution Code
+                </h4>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Paste your solution code here. It will be saved and persisted across reviews.
+                </p>
+                <CodeEditor
+                  value={codeSolution}
+                  onChange={setCodeSolution}
+                  placeholder="// Paste your solution code here..."
+                  className="min-h-[300px]"
+                />
+                <div className="mt-3">
+                  <Button
+                    onClick={handleSaveCodeSolution}
+                    variant="outline"
+                    size="sm"
+                  >
+                    Save Code
+                  </Button>
+                </div>
               </div>
             </TabsContent>
           </Tabs>

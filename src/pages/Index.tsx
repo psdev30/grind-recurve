@@ -20,10 +20,10 @@ const Index = () => {
     updateReview,
     updateNotes,
     getProblemsWithReview,
-    getTodaysProblems,
+    getRemainingTodaysProblems,
+    getTodaysEffortStats,
     getStats,
     getTimeStats,
-    getTodaysEffort,
     resetProgress,
     importData,
   } = useProblemsStore();
@@ -34,9 +34,10 @@ const Index = () => {
     timeSpentSeconds: number,
     notes?: string,
     timeComplexity?: string,
-    spaceComplexity?: string
+    spaceComplexity?: string,
+    codeSolution?: string
   ) => {
-    updateReview(problemId, score, timeSpentSeconds, notes, timeComplexity, spaceComplexity);
+    updateReview(problemId, score, timeSpentSeconds, notes, timeComplexity, spaceComplexity, codeSolution);
     toast.success('Review saved!', {
       description: `Score: ${score}/5. Next review scheduled.`,
     });
@@ -46,10 +47,11 @@ const Index = () => {
     problemId: number,
     notes: string,
     timeComplexity: string,
-    spaceComplexity: string
+    spaceComplexity: string,
+    codeSolution?: string
   ) => {
-    updateNotes(problemId, notes, timeComplexity, spaceComplexity);
-    toast.success('Notes saved!');
+    updateNotes(problemId, notes, timeComplexity, spaceComplexity, codeSolution);
+    toast.success('Saved!');
   };
 
   const handleReset = () => {
@@ -60,10 +62,10 @@ const Index = () => {
   };
 
   const problems = getProblemsWithReview();
-  const todaysProblems = getTodaysProblems(settings);
+  const todaysProblems = getRemainingTodaysProblems(settings);
   const stats = getStats();
   const timeStats = getTimeStats();
-  const effort = getTodaysEffort(settings);
+  const effortStats = getTodaysEffortStats(settings);
 
   return (
     <div className="min-h-screen bg-background">
@@ -135,7 +137,7 @@ const Index = () => {
             todaysProblems={todaysProblems}
             stats={stats}
             timeStats={timeStats}
-            effort={effort}
+            effortStats={effortStats}
             onReview={handleReview}
             onUpdateNotes={handleUpdateNotes}
           />
