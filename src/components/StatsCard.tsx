@@ -3,12 +3,13 @@ import { cn } from '@/lib/utils';
 interface StatsCardProps {
   label: string;
   value: number | string;
+  subtitle?: string;
   icon?: React.ReactNode;
   color?: 'default' | 'primary' | 'success' | 'warning' | 'danger';
   className?: string;
 }
 
-export const StatsCard = ({ label, value, icon, color = 'default', className }: StatsCardProps) => {
+export const StatsCard = ({ label, value, subtitle, icon, color = 'default', className }: StatsCardProps) => {
   const colors = {
     default: 'border-border',
     primary: 'border-primary/30 bg-primary/5',
@@ -40,6 +41,9 @@ export const StatsCard = ({ label, value, icon, color = 'default', className }: 
       <p className={cn('text-3xl font-mono font-bold mt-1', textColors[color])}>
         {value}
       </p>
+      {subtitle && (
+        <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>
+      )}
     </div>
   );
 };
