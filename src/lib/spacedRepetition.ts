@@ -38,18 +38,20 @@ export const EFFORT_POINTS: Record<Difficulty, number> = {
 // Intervals in days based on score and review count
 // Using modified SM-2 algorithm combined with Ebbinghaus curve
 const getNextInterval = (score: number, reviewCount: number): number => {
-  // Base intervals (days) - increases with better scores
+  // Base intervals (days) - MUCH longer intervals for better retention
+  // Using Anki-style intervals that grow significantly
   const baseIntervals: Record<number, number> = {
-    1: 0,    // Failed - review same day
-    2: 1,    // Hard - review tomorrow
-    3: 3,    // Medium - review in 3 days
-    4: 7,    // Good - review in a week
-    5: 14,   // Perfect - review in 2 weeks
+    1: 1,    // Failed - review tomorrow (not same day - give time to process)
+    2: 3,    // Hard - review in 3 days
+    3: 7,    // Medium - review in a week (was 3 days, now longer)
+    4: 14,   // Good - review in 2 weeks
+    5: 30,   // Perfect - review in a month
   };
 
   // Multiplier based on how many times you've reviewed
   // More reviews = longer intervals (retention curve)
-  const multiplier = Math.pow(1.5, Math.max(0, reviewCount - 1));
+  // Increased from 1.5 to 2.0 for more aggressive spacing
+  const multiplier = Math.pow(2.0, Math.max(0, reviewCount - 1));
   
   const baseInterval = baseIntervals[score] || 1;
   return Math.round(baseInterval * multiplier);

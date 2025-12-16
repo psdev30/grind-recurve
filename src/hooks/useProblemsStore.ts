@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ReviewData, NoteEntry, calculateNextReview, getReviewStatus, calculateProblemEffort, EFFORT_POINTS } from '@/lib/spacedRepetition';
-import { grind75Problems, Problem, Difficulty, Topic } from '@/data/grind75';
+import { neetcode150Problems, Problem, Difficulty, Topic, getTopicOrder } from '@/data/neetcode150';
 import { Settings } from './useSettings';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -8,8 +8,8 @@ import { toast } from 'sonner';
 
 export type { ReviewData };
 
-const STORAGE_KEY = 'grind75-review-data';
-const COMPLETED_TODAY_KEY = 'grind75-completed-today';
+const STORAGE_KEY = 'neetcode150-review-data';
+const COMPLETED_TODAY_KEY = 'neetcode150-completed-today';
 
 export interface ProblemWithReview extends Problem {
   reviewData?: ReviewData;
@@ -56,7 +56,9 @@ export const useProblemsStore = () => {
 
   // Migrate localStorage data to cloud on first login
   const migrateLocalStorageToCloud = useCallback(async (userId: string) => {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    // Check for old grind75 data too and migrate it
+    const oldKey = 'grind75-review-data';
+    const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(oldKey);
     if (!stored) return;
 
     try {
@@ -77,10 +79,13 @@ export const useProblemsStore = () => {
         return;
       }
 
-      // Migrate each problem
-      const upsertData = entries.map(([idStr, reviewData]) => {
-        const problemId = parseInt(idStr);
-        const problem = grind75Problems.find(p => p.id === problemId);
+      // Migrate each problem - match by name
+      const upsertData = entries.map(([, reviewData]) => {
+        // Find problem by name in neetcode150
+        const problem = neetcode150Problems.find(p => 
+          p.name === (reviewData as any).problemName || 
+          p.id === reviewData.problemId
+        );
         if (!problem) return null;
 
         return {
@@ -110,6 +115,7 @@ export const useProblemsStore = () => {
           toast.success(`Migrated ${upsertData.length} problems to cloud!`);
           // Clear localStorage after successful migration
           localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(oldKey);
         }
       }
     } catch (e) {
@@ -139,7 +145,7 @@ export const useProblemsStore = () => {
           const map: Record<number, ReviewData> = {};
           data.forEach((row) => {
             // Find problem ID by name
-            const problem = grind75Problems.find(p => p.name === row.problem_name);
+            const problem = neetcode150Problems.find(p => p.name === row.problem_name);
             if (problem) {
               map[problem.id] = {
                 problemId: problem.id,
@@ -148,13 +154,13 @@ export const useProblemsStore = () => {
                 reviewCount: row.review_count || 0,
                 nextReview: row.next_review || '',
                 notes: row.notes || '',
-                timeComplexity: (row as any).time_complexity || '',
-                spaceComplexity: (row as any).space_complexity || '',
-                timeSpentSeconds: row.time_spent || 0,
-                totalTimeSpent: row.time_spent || 0,
-                codeSolution: (row as any).code_solution || '',
-                notesHistory: (row as any).notes_history || [],
-              };
+                timeComplexity: row.time_complexity || '',
+                spaceComplexity: row.space_complexity || '',
+              timeSpentSeconds: row.time_spent || 0,
+              totalTimeSpent: row.time_spent || 0,
+              codeSolution: row.code_solution || '',
+              notesHistory: (row.notes_history as unknown as NoteEntry[]) || [],
+            };
             }
           });
           setReviewDataMap(map);
@@ -193,7 +199,7 @@ export const useProblemsStore = () => {
     spaceComplexity?: string,
     codeSolution?: string
   ) => {
-    const problem = grind75Problems.find(p => p.id === problemId);
+    const problem = neetcode150Problems.find(p => p.id === problemId);
     if (!problem) return;
 
     const existing = reviewDataMap[problemId];
@@ -241,22 +247,22 @@ export const useProblemsStore = () => {
     if (user) {
       const { error } = await supabase
         .from('problem_progress')
-        .upsert({
-          user_id: user.id,
-          problem_name: problem.name,
-          score,
-          time_spent: timeSpentSeconds,
-          notes: notes || '',
-          last_reviewed: new Date().toISOString(),
-          next_review: nextReview.toISOString(),
-          review_count: reviewCount,
-          time_complexity: timeComplexity ?? existing?.timeComplexity ?? '',
-          space_complexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
-          code_solution: codeSolution ?? existing?.codeSolution ?? '',
-          notes_history: notesHistory,
-        }, {
-          onConflict: 'user_id,problem_name',
-        });
+        .upsert([
+          {
+            user_id: user.id,
+            problem_name: problem.name,
+            score,
+            time_spent: timeSpentSeconds,
+            notes: notes || '',
+            last_reviewed: new Date().toISOString(),
+            next_review: nextReview.toISOString(),
+            review_count: reviewCount,
+            time_complexity: timeComplexity ?? existing?.timeComplexity ?? '',
+            space_complexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
+            code_solution: codeSolution ?? existing?.codeSolution ?? '',
+            notes_history: notesHistory as unknown as Record<string, unknown>[],
+          }
+        ], { onConflict: 'user_id,problem_name' });
 
       if (error) {
         console.error('Error saving progress:', error);
@@ -271,7 +277,7 @@ export const useProblemsStore = () => {
     spaceComplexity: string,
     codeSolution?: string
   ) => {
-    const problem = grind75Problems.find(p => p.id === problemId);
+    const problem = neetcode150Problems.find(p => p.id === problemId);
     const existing = reviewDataMap[problemId];
     
     // Allow updating code solution even without existing review data
@@ -301,7 +307,7 @@ export const useProblemsStore = () => {
 
     // Save to database if authenticated
     if (user && problem) {
-      const updateData: any = { 
+      const updateData: Record<string, any> = { 
         notes,
         time_complexity: timeComplexity,
         space_complexity: spaceComplexity,
@@ -325,16 +331,16 @@ export const useProblemsStore = () => {
         // Create new record if it doesn't exist
         const { error } = await supabase
           .from('problem_progress')
-          .insert({
-            user_id: user.id,
-            problem_name: problem.name,
-            ...updateData,
-            score: 0,
-            review_count: 0,
-            notes_history: [],
-          }, {
-            onConflict: 'user_id,problem_name',
-          });
+          .upsert([
+            {
+              user_id: user.id,
+              problem_name: problem.name,
+              ...updateData,
+              score: 0,
+              review_count: 0,
+              notes_history: [],
+            }
+          ], { onConflict: 'user_id,problem_name' });
 
         if (error) {
           console.error('Error saving notes:', error);
@@ -344,7 +350,7 @@ export const useProblemsStore = () => {
   }, [reviewDataMap, user]);
 
   const getProblemsWithReview = useCallback((): ProblemWithReview[] => {
-    return grind75Problems.map(problem => ({
+    return neetcode150Problems.map(problem => ({
       ...problem,
       reviewData: reviewDataMap[problem.id],
       status: getReviewStatus(reviewDataMap[problem.id]),
@@ -370,7 +376,7 @@ export const useProblemsStore = () => {
       });
 
     // Priority 2: New problems - GROUP BY TOPIC for focused learning
-    // First, find the next topic to work on (the one with most new problems that's earliest in curriculum)
+    // First, find the next topic to work on (by curriculum order, the one with new problems)
     const newProblemsByTopic = new Map<Topic, ProblemWithReview[]>();
     problems
       .filter(p => p.status === 'new')
@@ -379,19 +385,16 @@ export const useProblemsStore = () => {
         newProblemsByTopic.set(p.topic, [...existing, p]);
       });
 
-    // Get topics in order they appear in the curriculum (by earliest week of a problem in that topic)
+    // Get topics in NeetCode 150 curriculum order
     const topicsInOrder = Array.from(newProblemsByTopic.entries())
-      .sort((a, b) => {
-        const minWeekA = Math.min(...a[1].map(p => p.week));
-        const minWeekB = Math.min(...b[1].map(p => p.week));
-        return minWeekA - minWeekB;
-      });
+      .sort((a, b) => getTopicOrder(a[0]) - getTopicOrder(b[0]));
 
     // Pick problems from the FIRST topic with new problems (focused learning)
     const currentTopic = topicsInOrder[0]?.[0];
     const newProblems = currentTopic 
       ? (newProblemsByTopic.get(currentTopic) || []).sort((a, b) => {
-          if (a.week !== b.week) return a.week - b.week;
+          // Sort by order within topic (curriculum order)
+          if (a.order !== b.order) return a.order - b.order;
           const diffOrder: Record<Difficulty, number> = { Easy: 1, Medium: 2, Hard: 3 };
           return diffOrder[a.difficulty] - diffOrder[b.difficulty];
         })
