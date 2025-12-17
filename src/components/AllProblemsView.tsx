@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { ProblemCard } from './ProblemCard';
 import { PatternMasteryStats } from './PatternMasteryStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
-import { allTopics, Topic } from '@/data/grind75';
+import { allTopics, Topic } from '@/data/neetcode150';
 import { ChevronDown, ChevronRight, Filter, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {

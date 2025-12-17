@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
-import { allTopics, Topic } from '@/data/grind75';
+import { allTopics, Topic } from '@/data/neetcode150';
 import { cn } from '@/lib/utils';
 
 interface PatternMasteryStatsProps {
