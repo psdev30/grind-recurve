@@ -260,7 +260,7 @@ export const useProblemsStore = () => {
             time_complexity: timeComplexity ?? existing?.timeComplexity ?? '',
             space_complexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
             code_solution: codeSolution ?? existing?.codeSolution ?? '',
-            notes_history: notesHistory as unknown as Record<string, unknown>[],
+            notes_history: JSON.parse(JSON.stringify(notesHistory)),
           }
         ], { onConflict: 'user_id,problem_name' });
 

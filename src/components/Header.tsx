@@ -37,10 +37,10 @@ export const Header = ({ onReset, reviewDataMap, onImport }: HeaderProps) => {
             </div>
             <div>
               <h1 className="text-xl font-mono font-bold tracking-tight">
-                Grind<span className="text-primary">75</span> Tracker
+                Code<span className="text-primary">Flow</span>
               </h1>
               <p className="text-xs text-muted-foreground">
-                Spaced repetition for LeetCode mastery
+                NeetCode 150 with spaced repetition
               </p>
             </div>
           </div>
