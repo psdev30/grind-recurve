@@ -17,12 +17,24 @@ export const CalendarView = ({ reviewDataMap }: CalendarViewProps) => {
     const byDate: Record<string, { count: number; problems: number[] }> = {};
     
     Object.values(reviewDataMap).forEach(review => {
-      const dateKey = format(new Date(review.lastReviewed), 'yyyy-MM-dd');
-      if (!byDate[dateKey]) {
-        byDate[dateKey] = { count: 0, problems: [] };
+      // Validate lastReviewed exists and is a valid date
+      if (!review.lastReviewed || typeof review.lastReviewed !== 'string') return;
+      
+      try {
+        const date = new Date(review.lastReviewed);
+        // Check if date is valid
+        if (isNaN(date.getTime())) return;
+        
+        const dateKey = format(date, 'yyyy-MM-dd');
+        if (!byDate[dateKey]) {
+          byDate[dateKey] = { count: 0, problems: [] };
+        }
+        byDate[dateKey].count++;
+        byDate[dateKey].problems.push(review.problemId);
+      } catch (e) {
+        // Skip invalid dates
+        console.warn('Invalid date in review:', review.lastReviewed);
       }
-      byDate[dateKey].count++;
-      byDate[dateKey].problems.push(review.problemId);
     });
     
     return byDate;

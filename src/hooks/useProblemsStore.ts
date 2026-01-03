@@ -16,8 +16,10 @@ export interface ProblemWithReview extends Problem {
   status: 'new' | 'due' | 'upcoming' | 'mastered';
 }
 
-// Get today's date string for tracking daily completions
-const getTodayString = () => new Date().toISOString().split('T')[0];
+// Get today's date string for tracking daily completions (in EST timezone)
+const getTodayString = () => {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+};
 
 // Load completed problems for today from localStorage
 const loadCompletedToday = (): Set<number> => {
@@ -359,11 +361,26 @@ export const useProblemsStore = () => {
 
   const getTodaysProblems = useCallback((settings: Settings): ProblemWithReview[] => {
     const problems = getProblemsWithReview();
-    let remainingBudget = settings.dailyEffortBudget;
+    
+    // FIRST: Calculate effort already spent on completed-today problems
+    const completedEffort = problems
+      .filter(p => completedToday.has(p.id))
+      .reduce((sum, p) => {
+        return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
+      }, 0);
+    
+    // Calculate remaining budget after completed problems
+    let remainingBudget = settings.dailyEffortBudget - completedEffort;
+    
+    // If budget is exhausted, return empty - no more problems today
+    if (remainingBudget <= 0) {
+      return [];
+    }
     
     // Priority 1: Due for review (sorted by urgency - oldest first, then by lower score)
+    // Exclude already completed problems
     const dueProblems = problems
-      .filter(p => p.status === 'due')
+      .filter(p => p.status === 'due' && !completedToday.has(p.id))
       .sort((a, b) => {
         const dateA = new Date(a.reviewData?.nextReview || 0);
         const dateB = new Date(b.reviewData?.nextReview || 0);
@@ -379,7 +396,7 @@ export const useProblemsStore = () => {
     // First, find the next topic to work on (by curriculum order, the one with new problems)
     const newProblemsByTopic = new Map<Topic, ProblemWithReview[]>();
     problems
-      .filter(p => p.status === 'new')
+      .filter(p => p.status === 'new' && !completedToday.has(p.id))
       .forEach(p => {
         const existing = newProblemsByTopic.get(p.topic) || [];
         newProblemsByTopic.set(p.topic, [...existing, p]);
@@ -431,7 +448,7 @@ export const useProblemsStore = () => {
     }
 
     return todaysProblems;
-  }, [getProblemsWithReview]);
+  }, [getProblemsWithReview, completedToday]);
 
   // Get remaining problems (excluding completed today)
   const getRemainingTodaysProblems = useCallback((settings: Settings): ProblemWithReview[] => {
@@ -441,28 +458,32 @@ export const useProblemsStore = () => {
 
   // Get effort stats for today (used vs remaining)
   const getTodaysEffortStats = useCallback((settings: Settings) => {
-    const allProblems = getTodaysProblems(settings);
-    const remaining = getRemainingTodaysProblems(settings);
+    const problems = getProblemsWithReview();
+    const remainingProblems = getTodaysProblems(settings);
     
-    const totalPlanned = allProblems.reduce((sum, p) => {
-      return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
-    }, 0);
+    // Calculate effort from completed problems today
+    const usedEffort = problems
+      .filter(p => completedToday.has(p.id))
+      .reduce((sum, p) => {
+        return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
+      }, 0);
     
-    const remainingEffort = remaining.reduce((sum, p) => {
+    // Calculate remaining effort from problems still to do
+    const remainingEffort = remainingProblems.reduce((sum, p) => {
       return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
     }, 0);
 
-    const usedEffort = totalPlanned - remainingEffort;
+    const totalPlanned = usedEffort + remainingEffort;
     
     return { 
       used: usedEffort, 
-      remaining: remainingEffort,
+      remaining: Math.max(0, settings.dailyEffortBudget - usedEffort),
       total: totalPlanned,
       budget: settings.dailyEffortBudget,
       completedCount: completedToday.size,
-      remainingCount: remaining.length
+      remainingCount: remainingProblems.length
     };
-  }, [getTodaysProblems, getRemainingTodaysProblems, completedToday]);
+  }, [getProblemsWithReview, getTodaysProblems, completedToday]);
 
   const getStats = useCallback(() => {
     const problems = getProblemsWithReview();
