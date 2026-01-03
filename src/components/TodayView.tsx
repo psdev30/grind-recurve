@@ -3,7 +3,7 @@ import { StatsCard } from './StatsCard';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { Target, Flame, CheckCircle, Clock, Timer, Zap, TrendingDown } from 'lucide-react';
 import { formatTime } from '@/lib/spacedRepetition';
-import { Difficulty } from '@/data/grind75';
+import { Difficulty } from '@/data/neetcode150';
 
 interface TodayViewProps {
   todaysProblems: ProblemWithReview[];

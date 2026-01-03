@@ -37,6 +37,8 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
     setTimeSpent(seconds);
   }, []);
 
+  const [timerKey, setTimerKey] = useState(0);
+
   const handleSubmitReview = () => {
     if (selectedScore) {
       // Only update code solution if the user actually entered new code
@@ -45,6 +47,8 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
       setSelectedScore(undefined);
       setTimeSpent(0);
       setNotes(''); // Clear notes for next attempt
+      // Reset timer by changing key
+      setTimerKey(prev => prev + 1);
     }
   };
 
@@ -146,7 +150,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
                   <span className="text-sm text-muted-foreground">Problem Timer</span>
                   <p className="text-xs text-muted-foreground mt-0.5">Start when you begin solving</p>
                 </div>
-                <ProblemTimer onTimeUpdate={handleTimeUpdate} />
+                <ProblemTimer key={timerKey} onTimeUpdate={handleTimeUpdate} />
               </div>
               
               {/* Review History */}
