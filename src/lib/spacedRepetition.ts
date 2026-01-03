@@ -1,7 +1,7 @@
-// Ebbinghaus Forgetting Curve based spaced repetition
-// Score 1-5: 1 = complete fail, 5 = perfect recall
+// Anki SM-2 (SuperMemo 2) Spaced Repetition Algorithm
+// Based on: https://www.supermemo.com/en/archives1990-2015/english/ol/sm2
 
-import { Difficulty } from '@/data/grind75';
+import { Difficulty } from '@/data/neetcode150';
 import { Settings } from '@/hooks/useSettings';
 
 export interface NoteEntry {
@@ -16,16 +16,18 @@ export interface NoteEntry {
 export interface ReviewData {
   problemId: number;
   lastReviewed: string; // ISO date
-  score: number; // 1-5
+  score: number; // 1-5 (maps to SM-2's 0-5 scale as score-1 to score)
   reviewCount: number;
   nextReview: string; // ISO date
   notes: string;
   timeComplexity: string;
   spaceComplexity: string;
-  timeSpentSeconds?: number; // Track time spent on this problem
-  totalTimeSpent?: number; // Cumulative time across all reviews
-  notesHistory?: NoteEntry[]; // History of all notes
-  codeSolution?: string; // User's code solution
+  timeSpentSeconds?: number;
+  totalTimeSpent?: number;
+  notesHistory?: NoteEntry[];
+  codeSolution?: string;
+  easinessFactor?: number; // SM-2 ease factor (EF), default 2.5
+  interval?: number; // Current interval in days
 }
 
 // Effort points for each difficulty (used for smart daily selection)
@@ -35,33 +37,91 @@ export const EFFORT_POINTS: Record<Difficulty, number> = {
   Hard: 4,
 };
 
-// Intervals in days based on score and review count
-// Using modified SM-2 algorithm combined with Ebbinghaus curve
-const getNextInterval = (score: number, reviewCount: number): number => {
-  // Base intervals (days) - MUCH longer intervals for better retention
-  // Using Anki-style intervals that grow significantly
-  const baseIntervals: Record<number, number> = {
-    1: 1,    // Failed - review tomorrow (not same day - give time to process)
-    2: 3,    // Hard - review in 3 days
-    3: 7,    // Medium - review in a week (was 3 days, now longer)
-    4: 14,   // Good - review in 2 weeks
-    5: 30,   // Perfect - review in a month
-  };
+// SM-2 Algorithm Constants
+const MIN_EASE_FACTOR = 1.3;
+const DEFAULT_EASE_FACTOR = 2.5;
 
-  // Multiplier based on how many times you've reviewed
-  // More reviews = longer intervals (retention curve)
-  // Increased from 1.5 to 2.0 for more aggressive spacing
-  const multiplier = Math.pow(2.0, Math.max(0, reviewCount - 1));
+/**
+ * SM-2 Ease Factor calculation
+ * EF' = EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
+ * where q is quality of response (0-5)
+ * 
+ * Our score is 1-5, so we map it to 0-5 by using (score - 1) for failed (1)
+ * and score for others, or simply use score directly as 1-5 maps well to quality levels
+ */
+const calculateNewEaseFactor = (currentEF: number, quality: number): number => {
+  // Map our 1-5 score to SM-2's 0-5 quality
+  // 1 = complete blackout (0), 2 = incorrect but remembered (1-2), 
+  // 3 = correct with difficulty (3), 4 = correct (4), 5 = perfect (5)
+  const q = quality; // Using 1-5 directly, adjusting formula accordingly
   
-  const baseInterval = baseIntervals[score] || 1;
-  return Math.round(baseInterval * multiplier);
+  // Modified formula for 1-5 scale
+  const newEF = currentEF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
+  
+  return Math.max(MIN_EASE_FACTOR, newEF);
 };
 
-export const calculateNextReview = (score: number, reviewCount: number): Date => {
-  const days = getNextInterval(score, reviewCount);
+/**
+ * SM-2 Interval calculation
+ * - If quality < 3: reset to beginning (interval = 1)
+ * - If repetitions = 1: interval = 1
+ * - If repetitions = 2: interval = 6
+ * - If repetitions > 2: interval = previous interval * EF
+ */
+const calculateNextInterval = (
+  quality: number,
+  repetitions: number,
+  previousInterval: number,
+  easeFactor: number
+): number => {
+  // If quality is below 3 (our score 1-2), reset the card
+  if (quality < 3) {
+    return 1; // Start over
+  }
+  
+  // For successful reviews (quality >= 3)
+  if (repetitions <= 1) {
+    return 1; // First successful review: 1 day
+  } else if (repetitions === 2) {
+    return 6; // Second successful review: 6 days
+  } else {
+    // Subsequent reviews: multiply by ease factor
+    return Math.round(previousInterval * easeFactor);
+  }
+};
+
+export const calculateNextReview = (
+  score: number, 
+  reviewCount: number,
+  previousInterval: number = 1,
+  currentEaseFactor: number = DEFAULT_EASE_FACTOR
+): { nextDate: Date; newEaseFactor: number; newInterval: number } => {
+  
+  // Calculate new ease factor
+  const newEaseFactor = calculateNewEaseFactor(currentEaseFactor, score);
+  
+  // Determine effective repetitions (reset if failed)
+  const effectiveRepetitions = score < 3 ? 1 : reviewCount;
+  
+  // Calculate new interval
+  const newInterval = calculateNextInterval(
+    score,
+    effectiveRepetitions,
+    previousInterval,
+    newEaseFactor
+  );
+  
+  // Calculate next review date
   const nextDate = new Date();
-  nextDate.setDate(nextDate.getDate() + days);
+  nextDate.setDate(nextDate.getDate() + newInterval);
   nextDate.setHours(0, 0, 0, 0);
+  
+  return { nextDate, newEaseFactor, newInterval };
+};
+
+// Legacy function signature for backward compatibility
+export const calculateNextReviewLegacy = (score: number, reviewCount: number): Date => {
+  const { nextDate } = calculateNextReview(score, reviewCount);
   return nextDate;
 };
 
@@ -83,8 +143,11 @@ export const getReviewStatus = (reviewData: ReviewData | undefined): 'new' | 'du
   
   if (nextReview <= today) return 'due';
   
-  // Consider mastered if reviewed 5+ times with high scores
-  if (reviewData.reviewCount >= 5 && reviewData.score >= 4) return 'mastered';
+  // Consider mastered if reviewed 5+ times with high scores and long interval
+  const interval = reviewData.interval || 1;
+  if (reviewData.reviewCount >= 5 && reviewData.score >= 4 && interval >= 30) {
+    return 'mastered';
+  }
   
   return 'upcoming';
 };
@@ -99,17 +162,29 @@ export const getDaysUntilReview = (nextReviewDate: string): number => {
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 };
 
-// Get retention percentage estimate based on Ebbinghaus curve
+// Get retention percentage estimate based on SM-2 model
 export const getRetentionEstimate = (reviewData: ReviewData | undefined): number => {
   if (!reviewData) return 0;
   
-  const daysSinceReview = getDaysUntilReview(reviewData.nextReview) * -1 + getDaysUntilReview(reviewData.lastReviewed) * -1;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const lastReview = new Date(reviewData.lastReviewed);
+  lastReview.setHours(0, 0, 0, 0);
+  
+  const daysSinceReview = Math.floor(
+    (today.getTime() - lastReview.getTime()) / (1000 * 60 * 60 * 24)
+  );
   
   if (daysSinceReview <= 0) return 100;
   
-  // Ebbinghaus formula: R = e^(-t/S) where S is stability
-  // Stability increases with score and review count
-  const stability = (reviewData.score * 2) * Math.pow(1.3, reviewData.reviewCount);
+  // Use ease factor as a stability measure
+  // Higher EF = better retention over time
+  const ef = reviewData.easinessFactor || DEFAULT_EASE_FACTOR;
+  const interval = reviewData.interval || 1;
+  
+  // Retention decay model: R = e^(-t/S)
+  // where S (stability) is based on interval and ease factor
+  const stability = interval * (ef / 2.5);
   const retention = Math.exp(-daysSinceReview / stability) * 100;
   
   return Math.max(0, Math.min(100, Math.round(retention)));
@@ -155,3 +230,6 @@ export const formatTime = (seconds: number): string => {
   }
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 };
+
+// Export default ease factor for use elsewhere
+export const DEFAULT_EASE = DEFAULT_EASE_FACTOR;

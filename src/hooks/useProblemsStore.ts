@@ -206,7 +206,16 @@ export const useProblemsStore = () => {
 
     const existing = reviewDataMap[problemId];
     const reviewCount = (existing?.reviewCount || 0) + 1;
-    const nextReview = calculateNextReview(score, reviewCount);
+    const previousInterval = existing?.interval || 1;
+    const currentEaseFactor = existing?.easinessFactor || 2.5;
+    
+    // Use SM-2 algorithm for next review calculation
+    const { nextDate, newEaseFactor, newInterval } = calculateNextReview(
+      score, 
+      reviewCount,
+      previousInterval,
+      currentEaseFactor
+    );
     const totalTimeSpent = (existing?.totalTimeSpent || 0) + timeSpentSeconds;
 
     // Create note entry for history
@@ -227,7 +236,7 @@ export const useProblemsStore = () => {
       lastReviewed: new Date().toISOString(),
       score,
       reviewCount,
-      nextReview: nextReview.toISOString(),
+      nextReview: nextDate.toISOString(),
       notes: notes || '',
       timeComplexity: timeComplexity ?? existing?.timeComplexity ?? '',
       spaceComplexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
@@ -235,6 +244,8 @@ export const useProblemsStore = () => {
       totalTimeSpent,
       notesHistory,
       codeSolution: codeSolution ?? existing?.codeSolution ?? '',
+      easinessFactor: newEaseFactor,
+      interval: newInterval,
     };
 
     setReviewDataMap(prev => ({
@@ -257,7 +268,7 @@ export const useProblemsStore = () => {
             time_spent: timeSpentSeconds,
             notes: notes || '',
             last_reviewed: new Date().toISOString(),
-            next_review: nextReview.toISOString(),
+            next_review: nextDate.toISOString(),
             review_count: reviewCount,
             time_complexity: timeComplexity ?? existing?.timeComplexity ?? '',
             space_complexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
