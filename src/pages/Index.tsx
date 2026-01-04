@@ -19,6 +19,7 @@ const Index = () => {
     reviewDataMap,
     updateReview,
     updateNotes,
+    skipProblem,
     getProblemsWithReview,
     getRemainingTodaysProblems,
     getTodaysEffortStats,
@@ -52,6 +53,13 @@ const Index = () => {
   ) => {
     updateNotes(problemId, notes, timeComplexity, spaceComplexity, codeSolution);
     toast.success('Saved!');
+  };
+
+  const handleSkip = (problemId: number) => {
+    skipProblem(problemId);
+    toast.info('Problem skipped', {
+      description: 'This problem will appear again tomorrow.',
+    });
   };
 
   const handleReset = () => {
@@ -140,6 +148,7 @@ const Index = () => {
             effortStats={effortStats}
             onReview={handleReview}
             onUpdateNotes={handleUpdateNotes}
+            onSkip={handleSkip}
           />
         ) : activeTab === 'all' ? (
           <AllProblemsView

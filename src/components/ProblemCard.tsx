@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code } from 'lucide-react';
+import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
@@ -20,11 +20,12 @@ interface ProblemCardProps {
   problem: ProblemWithReview;
   onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string, codeSolution?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
+  onSkip?: (problemId: number) => void;
   showWeek?: boolean;
   isExpanded?: boolean;
 }
 
-export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false, isExpanded: defaultExpanded = false }: ProblemCardProps) => {
+export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, showWeek = false, isExpanded: defaultExpanded = false }: ProblemCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [selectedScore, setSelectedScore] = useState<number | undefined>();
   const [notes, setNotes] = useState('');
@@ -238,13 +239,25 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, showWeek = false
                       onChange={setSelectedScore}
                     />
                   </div>
-                  <Button
-                    onClick={handleSubmitReview}
-                    disabled={!selectedScore}
-                    className="bg-primary text-primary-foreground hover:bg-primary/90"
-                  >
-                    Complete Review
-                  </Button>
+                  <div className="flex gap-2">
+                    {onSkip && (
+                      <Button
+                        onClick={() => onSkip(problem.id)}
+                        variant="outline"
+                        className="text-muted-foreground"
+                      >
+                        <SkipForward className="w-4 h-4 mr-1" />
+                        Skip to Tomorrow
+                      </Button>
+                    )}
+                    <Button
+                      onClick={handleSubmitReview}
+                      disabled={!selectedScore}
+                      className="bg-primary text-primary-foreground hover:bg-primary/90"
+                    >
+                      Complete Review
+                    </Button>
+                  </div>
                 </div>
               </div>
             </TabsContent>
