@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ReviewData, NoteEntry, calculateNextReview, getReviewStatus, calculateProblemEffort, EFFORT_POINTS } from '@/lib/spacedRepetition';
+import { ReviewData, NoteEntry, calculateNextReview, getReviewStatus, calculateProblemEffort, EFFORT_POINTS, getSkipNextReview } from '@/lib/spacedRepetition';
 import { neetcode150Problems, Problem, Difficulty, Topic, getTopicOrder } from '@/data/neetcode150';
 import { Settings } from './useSettings';
 import { supabase } from '@/integrations/supabase/client';
@@ -362,6 +362,61 @@ export const useProblemsStore = () => {
     }
   }, [reviewDataMap, user]);
 
+  // Skip a problem - defer to tomorrow without affecting score/ease
+  const skipProblem = useCallback(async (problemId: number) => {
+    const problem = neetcode150Problems.find(p => p.id === problemId);
+    if (!problem) return;
+
+    const existing = reviewDataMap[problemId];
+    const nextDate = getSkipNextReview();
+
+    const updatedReviewData: ReviewData = {
+      ...existing,
+      problemId,
+      lastReviewed: existing?.lastReviewed || '',
+      score: existing?.score || 0,
+      reviewCount: existing?.reviewCount || 0,
+      nextReview: nextDate.toISOString(),
+      notes: existing?.notes || '',
+      timeComplexity: existing?.timeComplexity || '',
+      spaceComplexity: existing?.spaceComplexity || '',
+      // Preserve ease factor and interval - skip doesn't affect learning
+      easinessFactor: existing?.easinessFactor,
+      interval: existing?.interval,
+    };
+
+    setReviewDataMap(prev => ({
+      ...prev,
+      [problemId]: updatedReviewData,
+    }));
+
+    // Mark as "completed" for today's purposes (remove from today's list)
+    setCompletedToday(prev => new Set([...prev, problemId]));
+
+    // Save to database if authenticated
+    if (user) {
+      const { error } = await supabase
+        .from('problem_progress')
+        .upsert([
+          {
+            user_id: user.id,
+            problem_name: problem.name,
+            score: updatedReviewData.score,
+            next_review: nextDate.toISOString(),
+            review_count: updatedReviewData.reviewCount,
+            last_reviewed: updatedReviewData.lastReviewed || null,
+            notes: updatedReviewData.notes,
+            time_complexity: updatedReviewData.timeComplexity,
+            space_complexity: updatedReviewData.spaceComplexity,
+          }
+        ], { onConflict: 'user_id,problem_name' });
+
+      if (error) {
+        console.error('Error skipping problem:', error);
+      }
+    }
+  }, [reviewDataMap, user]);
+
   const getProblemsWithReview = useCallback((): ProblemWithReview[] => {
     return neetcode150Problems.map(problem => ({
       ...problem,
@@ -567,6 +622,7 @@ export const useProblemsStore = () => {
     completedToday,
     updateReview,
     updateNotes,
+    skipProblem,
     getProblemsWithReview,
     getTodaysProblems,
     getRemainingTodaysProblems,

@@ -62,11 +62,14 @@ const calculateNewEaseFactor = (currentEF: number, quality: number): number => {
 };
 
 /**
- * SM-2 Interval calculation
- * - If quality < 3: reset to beginning (interval = 1)
- * - If repetitions = 1: interval = 1
- * - If repetitions = 2: interval = 6
- * - If repetitions > 2: interval = previous interval * EF
+ * Modified SM-2 Interval calculation for LeetCode practice
+ * 
+ * Key insight: Once you "get" a problem (score 3+), you don't need frequent reviews.
+ * The goal is pattern recognition, not memorization of specific solutions.
+ * 
+ * - Score 1-2: reset to 1 day (didn't understand)
+ * - Score 3: understood with effort → moderate intervals
+ * - Score 4-5: understood well → long intervals to avoid memorization trap
  */
 const calculateNextInterval = (
   quality: number,
@@ -79,15 +82,36 @@ const calculateNextInterval = (
     return 1; // Start over
   }
   
+  // Score-based multiplier to prevent memorization trap
+  // Higher scores = you understood it, don't need to see it often
+  const scoreMultiplier = quality >= 5 ? 2.0 : quality >= 4 ? 1.5 : 1.0;
+  
   // For successful reviews (quality >= 3)
   if (repetitions <= 1) {
-    return 1; // First successful review: 1 day
+    // First successful review: base on how well you did
+    // Score 3: 3 days, Score 4: 7 days, Score 5: 14 days
+    const baseInterval = quality >= 5 ? 14 : quality >= 4 ? 7 : 3;
+    return baseInterval;
   } else if (repetitions === 2) {
-    return 6; // Second successful review: 6 days
+    // Second successful review: longer intervals
+    // Score 3: 14 days, Score 4: 21 days, Score 5: 30 days
+    const baseInterval = quality >= 5 ? 30 : quality >= 4 ? 21 : 14;
+    return baseInterval;
   } else {
-    // Subsequent reviews: multiply by ease factor
-    return Math.round(previousInterval * easeFactor);
+    // Subsequent reviews: multiply by ease factor AND score multiplier
+    // This ensures high-scoring problems space out quickly
+    return Math.round(previousInterval * easeFactor * scoreMultiplier);
   }
+};
+
+/**
+ * Skip a problem - defer it to tomorrow without affecting score/ease
+ */
+export const getSkipNextReview = (): Date => {
+  const nextDate = new Date();
+  nextDate.setDate(nextDate.getDate() + 1);
+  nextDate.setHours(0, 0, 0, 0);
+  return nextDate;
 };
 
 export const calculateNextReview = (
