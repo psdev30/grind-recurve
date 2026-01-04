@@ -19,12 +19,13 @@ interface AllProblemsViewProps {
   problems: ProblemWithReview[];
   onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string) => void;
+  onRetire?: (problemId: number) => void;
 }
 
-type StatusFilter = 'all' | 'new' | 'due' | 'upcoming' | 'mastered';
+type StatusFilter = 'all' | 'new' | 'due' | 'upcoming' | 'mastered' | 'retired';
 type DifficultyFilter = 'all' | 'Easy' | 'Medium' | 'Hard';
 
-export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProblemsViewProps) => {
+export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire }: AllProblemsViewProps) => {
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set(['Array']));
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
@@ -110,6 +111,7 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProble
               <SelectItem value="due">Due</SelectItem>
               <SelectItem value="upcoming">Scheduled</SelectItem>
               <SelectItem value="mastered">Mastered</SelectItem>
+              <SelectItem value="retired">Retired</SelectItem>
             </SelectContent>
           </Select>
 
@@ -211,6 +213,7 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes }: AllProble
                           problem={problem}
                           onReview={onReview}
                           onUpdateNotes={onUpdateNotes}
+                          onRetire={onRetire}
                         />
                       </div>
                     ))}

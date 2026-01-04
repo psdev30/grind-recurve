@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-type Status = 'new' | 'due' | 'upcoming' | 'mastered';
+export type Status = 'new' | 'due' | 'upcoming' | 'mastered' | 'retired';
 
 interface StatusBadgeProps {
   status: Status;
@@ -13,6 +13,7 @@ export const StatusBadge = ({ status, className }: StatusBadgeProps) => {
     due: { bg: 'bg-hard/20', text: 'text-hard', label: 'Due' },
     upcoming: { bg: 'bg-primary/20', text: 'text-primary', label: 'Scheduled' },
     mastered: { bg: 'bg-easy/20', text: 'text-easy', label: 'Mastered' },
+    retired: { bg: 'bg-secondary', text: 'text-muted-foreground', label: 'Retired' },
   };
 
   const { bg, text, label } = variants[status];

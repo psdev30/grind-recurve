@@ -20,6 +20,7 @@ const Index = () => {
     updateReview,
     updateNotes,
     skipProblem,
+    retireProblem,
     getProblemsWithReview,
     getRemainingTodaysProblems,
     getTodaysEffortStats,
@@ -59,6 +60,13 @@ const Index = () => {
     skipProblem(problemId);
     toast.info('Problem skipped', {
       description: 'This problem will appear again tomorrow.',
+    });
+  };
+
+  const handleRetire = (problemId: number) => {
+    retireProblem(problemId);
+    toast.success('Problem retired', {
+      description: 'This problem has been archived and won\'t appear in reviews.',
     });
   };
 
@@ -149,12 +157,14 @@ const Index = () => {
             onReview={handleReview}
             onUpdateNotes={handleUpdateNotes}
             onSkip={handleSkip}
+            onRetire={handleRetire}
           />
         ) : activeTab === 'all' ? (
           <AllProblemsView
             problems={problems}
             onReview={handleReview}
             onUpdateNotes={handleUpdateNotes}
+            onRetire={handleRetire}
           />
         ) : activeTab === 'calendar' ? (
           <CalendarView reviewDataMap={reviewDataMap} />
