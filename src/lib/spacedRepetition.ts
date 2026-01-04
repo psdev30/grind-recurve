@@ -28,6 +28,7 @@ export interface ReviewData {
   codeSolution?: string;
   easinessFactor?: number; // SM-2 ease factor (EF), default 2.5
   interval?: number; // Current interval in days
+  retired?: boolean; // If true, problem is archived and won't appear in reviews
 }
 
 // Effort points for each difficulty (used for smart daily selection)
@@ -157,8 +158,11 @@ export const isReviewDue = (nextReviewDate: string): boolean => {
   return reviewDate <= today;
 };
 
-export const getReviewStatus = (reviewData: ReviewData | undefined): 'new' | 'due' | 'upcoming' | 'mastered' => {
+export const getReviewStatus = (reviewData: ReviewData | undefined): 'new' | 'due' | 'upcoming' | 'mastered' | 'retired' => {
   if (!reviewData) return 'new';
+  
+  // Check if retired first
+  if (reviewData.retired) return 'retired';
   
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -218,7 +222,7 @@ export const getRetentionEstimate = (reviewData: ReviewData | undefined): number
 export const calculateProblemEffort = (
   difficulty: Difficulty,
   reviewData: ReviewData | undefined,
-  status: 'new' | 'due' | 'upcoming' | 'mastered',
+  status: 'new' | 'due' | 'upcoming' | 'mastered' | 'retired',
   settings?: Settings
 ): number => {
   const baseEffort = EFFORT_POINTS[difficulty];

@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward } from 'lucide-react';
+import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward, Archive } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
@@ -21,11 +21,12 @@ interface ProblemCardProps {
   onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string, codeSolution?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
   onSkip?: (problemId: number) => void;
+  onRetire?: (problemId: number) => void;
   showWeek?: boolean;
   isExpanded?: boolean;
 }
 
-export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, showWeek = false, isExpanded: defaultExpanded = false }: ProblemCardProps) => {
+export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, showWeek = false, isExpanded: defaultExpanded = false }: ProblemCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [selectedScore, setSelectedScore] = useState<number | undefined>();
   const [notes, setNotes] = useState('');
@@ -157,7 +158,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, showWeek
               {/* Review History */}
               {problem.reviewData && (
                 <div className="bg-secondary/50 rounded-lg p-3">
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                     <div>
                       <span className="text-muted-foreground">Last Score</span>
                       <p className="font-mono font-medium">{problem.reviewData.score}/5</p>
@@ -176,6 +177,22 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, showWeek
                       <span className="text-muted-foreground">Next Review</span>
                       <p className="font-mono font-medium">
                         {new Date(problem.reviewData.nextReview).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  {/* SM-2 Stats */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mt-3 pt-3 border-t border-border/50">
+                    <div>
+                      <span className="text-muted-foreground">Ease Factor</span>
+                      <p className="font-mono font-medium text-primary">
+                        {(problem.reviewData.easinessFactor || 2.5).toFixed(2)}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Interval</span>
+                      <p className="font-mono font-medium text-primary">
+                        {problem.reviewData.interval || 1}d
                       </p>
                     </div>
                     {problem.reviewData.totalTimeSpent && (
@@ -239,7 +256,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, showWeek
                       onChange={setSelectedScore}
                     />
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
                     {onSkip && (
                       <Button
                         onClick={() => onSkip(problem.id)}
@@ -248,6 +265,16 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, showWeek
                       >
                         <SkipForward className="w-4 h-4 mr-1" />
                         Skip to Tomorrow
+                      </Button>
+                    )}
+                    {onRetire && (
+                      <Button
+                        onClick={() => onRetire(problem.id)}
+                        variant="outline"
+                        className="text-muted-foreground hover:text-destructive hover:border-destructive"
+                      >
+                        <Archive className="w-4 h-4 mr-1" />
+                        Retire
                       </Button>
                     )}
                     <Button

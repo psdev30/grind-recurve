@@ -13,7 +13,7 @@ const COMPLETED_TODAY_KEY = 'neetcode150-completed-today';
 
 export interface ProblemWithReview extends Problem {
   reviewData?: ReviewData;
-  status: 'new' | 'due' | 'upcoming' | 'mastered';
+  status: 'new' | 'due' | 'upcoming' | 'mastered' | 'retired';
 }
 
 // Get today's date string for tracking daily completions (in EST timezone)
@@ -149,20 +149,25 @@ export const useProblemsStore = () => {
             // Find problem ID by name
             const problem = neetcode150Problems.find(p => p.name === row.problem_name);
             if (problem) {
+              // Check if problem is retired (notes start with [RETIRED] or next_review is far future)
+              const isRetired = row.notes?.startsWith('[RETIRED]') || 
+                (row.next_review && new Date(row.next_review).getFullYear() >= 2099);
+              
               map[problem.id] = {
                 problemId: problem.id,
                 lastReviewed: row.last_reviewed || '',
                 score: row.score || 0,
                 reviewCount: row.review_count || 0,
                 nextReview: row.next_review || '',
-                notes: row.notes || '',
+                notes: isRetired ? (row.notes?.replace('[RETIRED] ', '') || '') : (row.notes || ''),
                 timeComplexity: row.time_complexity || '',
                 spaceComplexity: row.space_complexity || '',
-              timeSpentSeconds: row.time_spent || 0,
-              totalTimeSpent: row.time_spent || 0,
-              codeSolution: row.code_solution || '',
-              notesHistory: (row.notes_history as unknown as NoteEntry[]) || [],
-            };
+                timeSpentSeconds: row.time_spent || 0,
+                totalTimeSpent: row.time_spent || 0,
+                codeSolution: row.code_solution || '',
+                notesHistory: (row.notes_history as unknown as NoteEntry[]) || [],
+                retired: isRetired,
+              };
             }
           });
           setReviewDataMap(map);
@@ -417,6 +422,62 @@ export const useProblemsStore = () => {
     }
   }, [reviewDataMap, user]);
 
+  // Retire/archive a problem - permanently remove from review queue
+  const retireProblem = useCallback(async (problemId: number) => {
+    const problem = neetcode150Problems.find(p => p.id === problemId);
+    if (!problem) return;
+
+    const existing = reviewDataMap[problemId];
+
+    const updatedReviewData: ReviewData = {
+      ...existing,
+      problemId,
+      lastReviewed: existing?.lastReviewed || new Date().toISOString(),
+      score: existing?.score || 0,
+      reviewCount: existing?.reviewCount || 0,
+      nextReview: existing?.nextReview || new Date().toISOString(),
+      notes: existing?.notes || '',
+      timeComplexity: existing?.timeComplexity || '',
+      spaceComplexity: existing?.spaceComplexity || '',
+      easinessFactor: existing?.easinessFactor,
+      interval: existing?.interval,
+      retired: true,
+    };
+
+    setReviewDataMap(prev => ({
+      ...prev,
+      [problemId]: updatedReviewData,
+    }));
+
+    // Save to database if authenticated
+    if (user) {
+      // Note: We need to store retired status. Since the DB doesn't have a retired column yet,
+      // we'll store it in the next_review as a very far future date as a workaround
+      // Or we can add a migration. For now, using a far future date pattern.
+      const farFuture = new Date('2099-12-31').toISOString();
+      
+      const { error } = await supabase
+        .from('problem_progress')
+        .upsert([
+          {
+            user_id: user.id,
+            problem_name: problem.name,
+            score: updatedReviewData.score,
+            next_review: farFuture, // Use far future date to indicate retired
+            review_count: updatedReviewData.reviewCount,
+            last_reviewed: updatedReviewData.lastReviewed || null,
+            notes: `[RETIRED] ${updatedReviewData.notes}`,
+            time_complexity: updatedReviewData.timeComplexity,
+            space_complexity: updatedReviewData.spaceComplexity,
+          }
+        ], { onConflict: 'user_id,problem_name' });
+
+      if (error) {
+        console.error('Error retiring problem:', error);
+      }
+    }
+  }, [reviewDataMap, user]);
+
   const getProblemsWithReview = useCallback((): ProblemWithReview[] => {
     return neetcode150Problems.map(problem => ({
       ...problem,
@@ -623,6 +684,7 @@ export const useProblemsStore = () => {
     updateReview,
     updateNotes,
     skipProblem,
+    retireProblem,
     getProblemsWithReview,
     getTodaysProblems,
     getRemainingTodaysProblems,

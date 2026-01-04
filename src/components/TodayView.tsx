@@ -27,9 +27,10 @@ interface TodayViewProps {
   onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string, codeSolution?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
   onSkip: (problemId: number) => void;
+  onRetire: (problemId: number) => void;
 }
 
-export const TodayView = ({ todaysProblems, stats, timeStats, effortStats, onReview, onUpdateNotes, onSkip }: TodayViewProps) => {
+export const TodayView = ({ todaysProblems, stats, timeStats, effortStats, onReview, onUpdateNotes, onSkip, onRetire }: TodayViewProps) => {
   const dueCount = todaysProblems.filter(p => p.status === 'due').length;
   const newCount = todaysProblems.filter(p => p.status === 'new').length;
 
@@ -169,6 +170,7 @@ export const TodayView = ({ todaysProblems, stats, timeStats, effortStats, onRev
                   onReview={onReview}
                   onUpdateNotes={onUpdateNotes}
                   onSkip={onSkip}
+                  onRetire={onRetire}
                   showWeek
                   isExpanded={index === 0}
                 />
