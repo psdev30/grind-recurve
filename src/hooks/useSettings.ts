@@ -8,6 +8,7 @@ export interface Settings {
   maxMediumPerDay: number;
   newProblemMultiplier: number;
   lowScoreMultiplier: number;
+  minNewProblemsPerDay: number; // Guarantee at least this many new problems daily
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -16,6 +17,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxMediumPerDay: 3,
   newProblemMultiplier: 1.5,
   lowScoreMultiplier: 1.3,
+  minNewProblemsPerDay: 1, // Always introduce at least 1 new problem per day
 };
 
 const SETTINGS_KEY = 'grind75-settings';
@@ -56,6 +58,7 @@ export const useSettings = () => {
             maxMediumPerDay: data.max_medium_per_day ?? DEFAULT_SETTINGS.maxMediumPerDay,
             newProblemMultiplier: Number(data.new_problem_multiplier) ?? DEFAULT_SETTINGS.newProblemMultiplier,
             lowScoreMultiplier: Number(data.low_score_multiplier) ?? DEFAULT_SETTINGS.lowScoreMultiplier,
+            minNewProblemsPerDay: DEFAULT_SETTINGS.minNewProblemsPerDay, // Not stored in DB yet
           });
         }
       }
