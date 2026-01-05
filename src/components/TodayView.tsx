@@ -75,19 +75,35 @@ export const TodayView = ({ todaysProblems, stats, timeStats, effortStats, onRev
         />
       </div>
 
-      {/* Current Topic Focus */}
-      {currentTopic && (
-        <div className="bg-primary/10 border border-primary/20 rounded-xl p-4">
+      {/* Today's Focus - New vs Review Breakdown */}
+      <div className="bg-primary/10 border border-primary/20 rounded-xl p-4">
+        <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Target className="w-5 h-5 text-primary" />
-            <span className="text-sm font-medium text-primary">Today's Focus:</span>
-            <span className="font-mono font-bold text-primary">{currentTopic}</span>
+            <span className="text-sm font-medium text-primary">Today's Balance</span>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            New problems are grouped by topic for focused pattern learning.
-          </p>
+          {currentTopic && (
+            <span className="text-xs bg-primary/20 text-primary px-2 py-1 rounded-full font-mono">
+              Next: {currentTopic}
+            </span>
+          )}
         </div>
-      )}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="bg-background/50 rounded-lg p-3 text-center">
+            <p className="text-2xl font-mono font-bold text-medium">{dueCount}</p>
+            <p className="text-xs text-muted-foreground">Reviews Due</p>
+          </div>
+          <div className="bg-background/50 rounded-lg p-3 text-center">
+            <p className="text-2xl font-mono font-bold text-easy">{newCount}</p>
+            <p className="text-xs text-muted-foreground">New Problems</p>
+          </div>
+        </div>
+        {newCount === 0 && dueCount > 0 && (
+          <p className="text-xs text-muted-foreground mt-2 text-center">
+            Increase "Min New Problems/Day" in Settings to guarantee new problems.
+          </p>
+        )}
+      </div>
 
       {/* Average Times by Difficulty */}
       {(timeStats.Easy > 0 || timeStats.Medium > 0 || timeStats.Hard > 0) && (
