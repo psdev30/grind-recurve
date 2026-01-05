@@ -100,6 +100,29 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
         </div>
       </div>
 
+      {/* Minimum New Problems */}
+      <div className="bg-card rounded-xl border border-border p-6 space-y-4">
+        <h3 className="font-mono font-semibold">Minimum New Problems Per Day</h3>
+        <p className="text-sm text-muted-foreground">
+          Guarantee at least this many new problems daily, even when you have reviews. This ensures you keep making progress on new patterns/topics.
+        </p>
+        <div className="space-y-3">
+          <Slider
+            value={[settings.minNewProblemsPerDay]}
+            onValueChange={([value]) => onUpdate({ minNewProblemsPerDay: value })}
+            min={0}
+            max={5}
+            step={1}
+            className="w-full"
+          />
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">None (0)</span>
+            <span className="font-mono font-bold text-foreground">{settings.minNewProblemsPerDay} problem{settings.minNewProblemsPerDay !== 1 ? 's' : ''}</span>
+            <span className="text-muted-foreground">Many (5)</span>
+          </div>
+        </div>
+      </div>
+
       {/* Difficulty Limits */}
       <div className="bg-card rounded-xl border border-border p-6 space-y-4">
         <h3 className="font-mono font-semibold">Daily Difficulty Limits</h3>

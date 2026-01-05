@@ -496,6 +496,11 @@ export const useProblemsStore = () => {
         return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
       }, 0);
     
+    // Count new problems completed today
+    const newProblemsCompletedToday = problems
+      .filter(p => completedToday.has(p.id) && p.reviewData?.reviewCount === 1)
+      .length;
+    
     // Calculate remaining budget after completed problems
     let remainingBudget = settings.dailyEffortBudget - completedEffort;
     
@@ -519,49 +524,78 @@ export const useProblemsStore = () => {
         return scoreA - scoreB;
       });
 
-    // Priority 2: New problems - GROUP BY TOPIC for focused learning
-    // First, find the next topic to work on (by curriculum order, the one with new problems)
-    const newProblemsByTopic = new Map<Topic, ProblemWithReview[]>();
-    problems
+    // Priority 2: New problems - collect from ALL topics, sorted by curriculum order
+    const allNewProblems = problems
       .filter(p => p.status === 'new' && !completedToday.has(p.id))
-      .forEach(p => {
-        const existing = newProblemsByTopic.get(p.topic) || [];
-        newProblemsByTopic.set(p.topic, [...existing, p]);
+      .sort((a, b) => {
+        // First by topic order (curriculum order)
+        const topicDiff = getTopicOrder(a.topic) - getTopicOrder(b.topic);
+        if (topicDiff !== 0) return topicDiff;
+        // Then by order within topic
+        if (a.order !== b.order) return a.order - b.order;
+        // Then by difficulty (easier first)
+        const diffOrder: Record<Difficulty, number> = { Easy: 1, Medium: 2, Hard: 3 };
+        return diffOrder[a.difficulty] - diffOrder[b.difficulty];
       });
 
-    // Get topics in NeetCode 150 curriculum order
-    const topicsInOrder = Array.from(newProblemsByTopic.entries())
-      .sort((a, b) => getTopicOrder(a[0]) - getTopicOrder(b[0]));
-
-    // Pick problems from the FIRST topic with new problems (focused learning)
-    const currentTopic = topicsInOrder[0]?.[0];
-    const newProblems = currentTopic 
-      ? (newProblemsByTopic.get(currentTopic) || []).sort((a, b) => {
-          // Sort by order within topic (curriculum order)
-          if (a.order !== b.order) return a.order - b.order;
-          const diffOrder: Record<Difficulty, number> = { Easy: 1, Medium: 2, Hard: 3 };
-          return diffOrder[a.difficulty] - diffOrder[b.difficulty];
-        })
-      : [];
-
     const todaysProblems: ProblemWithReview[] = [];
+    const difficultyCount: Record<Difficulty, number> = { Easy: 0, Medium: 0, Hard: 0 };
     
-    // Add due problems first (they MUST be done)
+    // Calculate how many new problems we still need to add today
+    const minNewProblems = settings.minNewProblemsPerDay ?? 1;
+    const newProblemsNeeded = Math.max(0, minNewProblems - newProblemsCompletedToday);
+    
+    // RESERVE budget for new problems first (guarantee learning progress)
+    // Estimate effort for the next N new problems
+    let reservedForNew = 0;
+    const newProblemsToReserve: ProblemWithReview[] = [];
+    
+    for (const problem of allNewProblems) {
+      if (newProblemsToReserve.length >= newProblemsNeeded) break;
+      if (problem.difficulty === 'Hard' && difficultyCount.Hard >= settings.maxHardPerDay) continue;
+      if (problem.difficulty === 'Medium' && difficultyCount.Medium >= settings.maxMediumPerDay) continue;
+      
+      const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status, settings);
+      newProblemsToReserve.push(problem);
+      reservedForNew += effort;
+      difficultyCount[problem.difficulty]++;
+    }
+    
+    // Reset difficulty count for actual selection
+    difficultyCount.Easy = 0;
+    difficultyCount.Medium = 0;
+    difficultyCount.Hard = 0;
+    
+    // Budget available for reviews (after reserving for new problems)
+    let reviewBudget = remainingBudget - reservedForNew;
+    
+    // Add due problems (with reserved budget limit)
     for (const problem of dueProblems) {
       const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status, settings);
-      if (remainingBudget >= effort || todaysProblems.length === 0) {
+      if (reviewBudget >= effort || (todaysProblems.length === 0 && newProblemsToReserve.length === 0)) {
         todaysProblems.push(problem);
-        remainingBudget -= effort;
+        reviewBudget -= effort;
+        difficultyCount[problem.difficulty]++;
       }
-      if (remainingBudget <= 0) break;
+      if (reviewBudget <= 0) break;
     }
 
-    // Fill with new problems if budget remains (from same topic)
-    const difficultyCount: Record<Difficulty, number> = { Easy: 0, Medium: 0, Hard: 0 };
-    todaysProblems.forEach(p => difficultyCount[p.difficulty]++);
+    // Add the reserved new problems
+    for (const problem of newProblemsToReserve) {
+      todaysProblems.push(problem);
+      difficultyCount[problem.difficulty]++;
+    }
+    
+    // Recalculate remaining budget
+    remainingBudget = remainingBudget - todaysProblems.reduce((sum, p) => 
+      sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings), 0
+    );
 
-    for (const problem of newProblems) {
+    // Fill with MORE new problems if budget remains
+    const addedNewIds = new Set(newProblemsToReserve.map(p => p.id));
+    for (const problem of allNewProblems) {
       if (remainingBudget <= 0) break;
+      if (addedNewIds.has(problem.id)) continue; // Already added
       
       if (problem.difficulty === 'Hard' && difficultyCount.Hard >= settings.maxHardPerDay) continue;
       if (problem.difficulty === 'Medium' && difficultyCount.Medium >= settings.maxMediumPerDay) continue;
@@ -574,7 +608,19 @@ export const useProblemsStore = () => {
       }
     }
 
-    return todaysProblems;
+    // Sort final list: due problems first, then new problems (by curriculum order)
+    return todaysProblems.sort((a, b) => {
+      // Due problems first
+      if (a.status === 'due' && b.status !== 'due') return -1;
+      if (a.status !== 'due' && b.status === 'due') return 1;
+      // For new problems, sort by curriculum order
+      if (a.status === 'new' && b.status === 'new') {
+        const topicDiff = getTopicOrder(a.topic) - getTopicOrder(b.topic);
+        if (topicDiff !== 0) return topicDiff;
+        return a.order - b.order;
+      }
+      return 0;
+    });
   }, [getProblemsWithReview, completedToday]);
 
   // Get remaining problems (excluding completed today)
