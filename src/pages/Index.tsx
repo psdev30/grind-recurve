@@ -82,6 +82,7 @@ const Index = () => {
   const stats = getStats();
   const timeStats = getTimeStats();
   const effortStats = getTodaysEffortStats(settings);
+  const allProblems = problems;
 
   return (
     <div className="min-h-screen bg-background">
@@ -151,6 +152,7 @@ const Index = () => {
         {activeTab === 'today' ? (
           <TodayView
             todaysProblems={todaysProblems}
+            allProblems={allProblems}
             stats={stats}
             timeStats={timeStats}
             effortStats={effortStats}

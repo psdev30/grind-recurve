@@ -1,5 +1,6 @@
 import { ProblemCard } from './ProblemCard';
 import { StatsCard } from './StatsCard';
+import { TopicProgressStats } from './TopicProgressStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { Target, Flame, CheckCircle, Clock, Timer, Zap, TrendingDown } from 'lucide-react';
 import { formatTime } from '@/lib/spacedRepetition';
@@ -7,6 +8,7 @@ import { Difficulty } from '@/data/neetcode150';
 
 interface TodayViewProps {
   todaysProblems: ProblemWithReview[];
+  allProblems: ProblemWithReview[];
   stats: {
     total: number;
     new: number;
@@ -30,7 +32,7 @@ interface TodayViewProps {
   onRetire: (problemId: number) => void;
 }
 
-export const TodayView = ({ todaysProblems, stats, timeStats, effortStats, onReview, onUpdateNotes, onSkip, onRetire }: TodayViewProps) => {
+export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effortStats, onReview, onUpdateNotes, onSkip, onRetire }: TodayViewProps) => {
   const dueCount = todaysProblems.filter(p => p.status === 'due').length;
   const newCount = todaysProblems.filter(p => p.status === 'new').length;
 
@@ -195,6 +197,9 @@ export const TodayView = ({ todaysProblems, stats, timeStats, effortStats, onRev
           </div>
         )}
       </div>
+
+      {/* Topic Progress */}
+      <TopicProgressStats problems={allProblems} />
 
       {/* Progress Overview */}
       <div className="bg-card rounded-xl border border-border p-6">
