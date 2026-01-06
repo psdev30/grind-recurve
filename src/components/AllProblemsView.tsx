@@ -20,12 +20,13 @@ interface AllProblemsViewProps {
   onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string) => void;
   onRetire?: (problemId: number) => void;
+  onUnretire?: (problemId: number) => void;
 }
 
 type StatusFilter = 'all' | 'new' | 'due' | 'upcoming' | 'mastered' | 'retired';
 type DifficultyFilter = 'all' | 'Easy' | 'Medium' | 'Hard';
 
-export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire }: AllProblemsViewProps) => {
+export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, onUnretire }: AllProblemsViewProps) => {
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set(['Array']));
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
@@ -214,6 +215,7 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire }:
                           onReview={onReview}
                           onUpdateNotes={onUpdateNotes}
                           onRetire={onRetire}
+                          onUnretire={onUnretire}
                         />
                       </div>
                     ))}
