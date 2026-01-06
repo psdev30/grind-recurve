@@ -21,6 +21,7 @@ const Index = () => {
     updateNotes,
     skipProblem,
     retireProblem,
+    unretireProblem,
     getProblemsWithReview,
     getRemainingTodaysProblems,
     getTodaysEffortStats,
@@ -67,6 +68,13 @@ const Index = () => {
     retireProblem(problemId);
     toast.success('Problem retired', {
       description: 'This problem has been archived and won\'t appear in reviews.',
+    });
+  };
+
+  const handleUnretire = (problemId: number) => {
+    unretireProblem(problemId);
+    toast.success('Problem restored', {
+      description: 'This problem will appear in tomorrow\'s reviews.',
     });
   };
 
@@ -167,6 +175,7 @@ const Index = () => {
             onReview={handleReview}
             onUpdateNotes={handleUpdateNotes}
             onRetire={handleRetire}
+            onUnretire={handleUnretire}
           />
         ) : activeTab === 'calendar' ? (
           <CalendarView reviewDataMap={reviewDataMap} />

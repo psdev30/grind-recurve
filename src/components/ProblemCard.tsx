@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward, Archive } from 'lucide-react';
+import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward, Archive, RotateCcw } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
@@ -22,11 +22,12 @@ interface ProblemCardProps {
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
   onSkip?: (problemId: number) => void;
   onRetire?: (problemId: number) => void;
+  onUnretire?: (problemId: number) => void;
   showWeek?: boolean;
   isExpanded?: boolean;
 }
 
-export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, showWeek = false, isExpanded: defaultExpanded = false }: ProblemCardProps) => {
+export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, onUnretire, showWeek = false, isExpanded: defaultExpanded = false }: ProblemCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [selectedScore, setSelectedScore] = useState<number | undefined>();
   const [notes, setNotes] = useState('');
@@ -267,7 +268,16 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
                         Skip to Tomorrow
                       </Button>
                     )}
-                    {onRetire && (
+                    {problem.status === 'retired' && onUnretire ? (
+                      <Button
+                        onClick={() => onUnretire(problem.id)}
+                        variant="outline"
+                        className="text-muted-foreground hover:text-primary hover:border-primary"
+                      >
+                        <RotateCcw className="w-4 h-4 mr-1" />
+                        Unretire
+                      </Button>
+                    ) : onRetire && problem.status !== 'retired' && (
                       <Button
                         onClick={() => onRetire(problem.id)}
                         variant="outline"

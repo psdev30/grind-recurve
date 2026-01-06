@@ -478,6 +478,46 @@ export const useProblemsStore = () => {
     }
   }, [reviewDataMap, user]);
 
+  // Unretire a problem - bring it back into the review queue
+  const unretireProblem = useCallback(async (problemId: number) => {
+    const problem = neetcode150Problems.find(p => p.id === problemId);
+    if (!problem) return;
+
+    const existing = reviewDataMap[problemId];
+    if (!existing) return;
+
+    // Calculate next review as tomorrow
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(0, 0, 0, 0);
+
+    const updatedReviewData: ReviewData = {
+      ...existing,
+      nextReview: tomorrow.toISOString(),
+      retired: false,
+    };
+
+    setReviewDataMap(prev => ({
+      ...prev,
+      [problemId]: updatedReviewData,
+    }));
+
+    // Save to database if authenticated
+    if (user) {
+      const { error } = await supabase
+        .from('problem_progress')
+        .update({
+          next_review: tomorrow.toISOString(),
+          notes: existing.notes?.replace('[RETIRED] ', '') || '',
+        })
+        .eq('user_id', user.id)
+        .eq('problem_name', problem.name);
+
+      if (error) {
+        console.error('Error unretiring problem:', error);
+      }
+    }
+  }, [reviewDataMap, user]);
   const getProblemsWithReview = useCallback((): ProblemWithReview[] => {
     return neetcode150Problems.map(problem => ({
       ...problem,
@@ -731,6 +771,7 @@ export const useProblemsStore = () => {
     updateNotes,
     skipProblem,
     retireProblem,
+    unretireProblem,
     getProblemsWithReview,
     getTodaysProblems,
     getRemainingTodaysProblems,
