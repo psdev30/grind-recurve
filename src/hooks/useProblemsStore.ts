@@ -707,6 +707,7 @@ export const useProblemsStore = () => {
       due: problems.filter(p => p.status === 'due').length,
       upcoming: problems.filter(p => p.status === 'upcoming').length,
       mastered: problems.filter(p => p.status === 'mastered').length,
+      retired: problems.filter(p => p.status === 'retired').length,
       completed: problems.filter(p => p.status !== 'new').length,
     };
   }, [getProblemsWithReview]);

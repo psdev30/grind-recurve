@@ -15,6 +15,17 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 interface ProblemCardProps {
   problem: ProblemWithReview;
@@ -278,14 +289,34 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
                         Unretire
                       </Button>
                     ) : onRetire && problem.status !== 'retired' && (
-                      <Button
-                        onClick={() => onRetire(problem.id)}
-                        variant="outline"
-                        className="text-muted-foreground hover:text-destructive hover:border-destructive"
-                      >
-                        <Archive className="w-4 h-4 mr-1" />
-                        Retire
-                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="text-muted-foreground hover:text-destructive hover:border-destructive"
+                          >
+                            <Archive className="w-4 h-4 mr-1" />
+                            Retire
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Retire this problem?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              "{problem.name}" will be removed from your review queue. You can unretire it later from the All Problems view.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => onRetire(problem.id)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            >
+                              Retire Problem
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     )}
                     <Button
                       onClick={handleSubmitReview}

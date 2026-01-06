@@ -2,7 +2,7 @@ import { ProblemCard } from './ProblemCard';
 import { StatsCard } from './StatsCard';
 import { TopicProgressStats } from './TopicProgressStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
-import { Target, Flame, CheckCircle, Clock, Timer, Zap, TrendingDown } from 'lucide-react';
+import { Target, Flame, CheckCircle, Clock, Timer, Zap, TrendingDown, Archive } from 'lucide-react';
 import { formatTime } from '@/lib/spacedRepetition';
 import { Difficulty } from '@/data/neetcode150';
 
@@ -15,6 +15,7 @@ interface TodayViewProps {
     due: number;
     upcoming: number;
     mastered: number;
+    retired: number;
     completed: number;
   };
   timeStats: Record<Difficulty, number>;
@@ -217,7 +218,7 @@ export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effor
               />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-4 text-center">
+          <div className="grid grid-cols-4 gap-4 text-center">
             <div>
               <p className="text-2xl font-mono font-bold text-muted-foreground">{stats.new}</p>
               <p className="text-xs text-muted-foreground">Not Started</p>
@@ -229,6 +230,13 @@ export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effor
             <div>
               <p className="text-2xl font-mono font-bold text-easy">{stats.mastered}</p>
               <p className="text-xs text-muted-foreground">Mastered</p>
+            </div>
+            <div>
+              <p className="text-2xl font-mono font-bold text-muted-foreground/60">{stats.retired}</p>
+              <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
+                <Archive className="w-3 h-3" />
+                Retired
+              </p>
             </div>
           </div>
         </div>
