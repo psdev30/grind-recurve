@@ -3,7 +3,7 @@ import { ProblemCard } from './ProblemCard';
 import { PatternMasteryStats } from './PatternMasteryStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { allTopics, Topic } from '@/data/neetcode150';
-import { ChevronDown, ChevronRight, Filter, X, Archive, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, Filter, X, Archive, Search, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Select,
@@ -193,6 +193,23 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
               {topicFilter}
               <X className="w-3 h-3" />
             </Badge>
+          )}
+
+          {(searchQuery || statusFilter !== 'all' || difficultyFilter !== 'all' || topicFilter) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                setSearchQuery('');
+                setStatusFilter('all');
+                setDifficultyFilter('all');
+                setTopicFilter(null);
+              }}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Clear All
+            </Button>
           )}
 
           <span className="text-sm text-muted-foreground ml-auto">
