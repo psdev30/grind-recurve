@@ -3,7 +3,7 @@ import { ProblemCard } from './ProblemCard';
 import { PatternMasteryStats } from './PatternMasteryStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { allTopics, Topic } from '@/data/neetcode150';
-import { ChevronDown, ChevronRight, Filter, X, Archive } from 'lucide-react';
+import { ChevronDown, ChevronRight, Filter, X, Archive, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Select,
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 
 interface AllProblemsViewProps {
   problems: ProblemWithReview[];
@@ -31,6 +32,7 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
   const [topicFilter, setTopicFilter] = useState<Topic | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const toggleTopic = (topic: string) => {
     setExpandedTopics(prev => {
@@ -59,9 +61,10 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       if (difficultyFilter !== 'all' && p.difficulty !== difficultyFilter) return false;
       if (topicFilter && p.topic !== topicFilter) return false;
+      if (searchQuery && !p.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
       return true;
     });
-  }, [problems, statusFilter, difficultyFilter, topicFilter]);
+  }, [problems, statusFilter, difficultyFilter, topicFilter, searchQuery]);
 
   const problemsByTopic = useMemo(() => {
     const byTopic: Record<string, ProblemWithReview[]> = {};
@@ -97,6 +100,16 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
       <div className="lg:col-span-3 space-y-6">
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-4 p-4 bg-card rounded-xl border border-border">
+          <div className="relative flex-1 min-w-[200px] max-w-[300px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search problems..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 bg-secondary border-0"
+            />
+          </div>
+          
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-muted-foreground" />
             <span className="text-sm text-muted-foreground">Filter:</span>
