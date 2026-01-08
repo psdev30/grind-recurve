@@ -239,6 +239,7 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
                           onUpdateNotes={onUpdateNotes}
                           onRetire={onRetire}
                           onUnretire={onUnretire}
+                          searchQuery={searchQuery}
                         />
                       </div>
                     ))}

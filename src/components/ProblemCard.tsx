@@ -36,9 +36,33 @@ interface ProblemCardProps {
   onUnretire?: (problemId: number) => void;
   showWeek?: boolean;
   isExpanded?: boolean;
+  searchQuery?: string;
 }
 
-export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, onUnretire, showWeek = false, isExpanded: defaultExpanded = false }: ProblemCardProps) => {
+const HighlightedText = ({ text, query }: { text: string; query?: string }) => {
+  if (!query || !query.trim()) {
+    return <>{text}</>;
+  }
+  
+  const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  const parts = text.split(regex);
+  
+  return (
+    <>
+      {parts.map((part, index) => 
+        regex.test(part) ? (
+          <mark key={index} className="bg-primary/30 text-foreground rounded px-0.5">
+            {part}
+          </mark>
+        ) : (
+          <span key={index}>{part}</span>
+        )
+      )}
+    </>
+  );
+};
+
+export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, onUnretire, showWeek = false, isExpanded: defaultExpanded = false, searchQuery }: ProblemCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [selectedScore, setSelectedScore] = useState<number | undefined>();
   const [notes, setNotes] = useState('');
@@ -95,7 +119,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-medium text-foreground truncate">
-                {problem.name}
+                <HighlightedText text={problem.name} query={searchQuery} />
               </h3>
               <span className="text-xs px-2 py-0.5 rounded bg-secondary text-muted-foreground font-mono">
                 {problem.topic}
