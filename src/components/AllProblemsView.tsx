@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { ProblemCard } from './ProblemCard';
 import { PatternMasteryStats } from './PatternMasteryStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
@@ -33,6 +33,20 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
   const [topicFilter, setTopicFilter] = useState<Topic | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Keyboard shortcut: Ctrl+K or / to focus search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName))) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const toggleTopic = (topic: string) => {
     setExpandedTopics(prev => {
@@ -103,11 +117,15 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
           <div className="relative flex-1 min-w-[200px] max-w-[300px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
+              ref={searchInputRef}
               placeholder="Search problems..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 bg-secondary border-0"
+              className="pl-9 pr-16 bg-secondary border-0"
             />
+            <kbd className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+              <span className="text-xs">⌘</span>K
+            </kbd>
           </div>
           
           <div className="flex items-center gap-2">
