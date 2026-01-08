@@ -99,6 +99,40 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
     return allTopics.filter(topic => problemsByTopic[topic]?.length > 0);
   }, [problemsByTopic]);
 
+  // Calculate counts for filter options (based on current other filters, not this filter)
+  const filterCounts = useMemo(() => {
+    const baseFilter = (p: ProblemWithReview) => {
+      if (searchQuery && !p.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+      return true;
+    };
+
+    // Status counts (apply difficulty and topic filters)
+    const statusCounts: Record<string, number> = {
+      all: problems.filter(p => baseFilter(p) && (difficultyFilter === 'all' || p.difficulty === difficultyFilter) && (!topicFilter || p.topic === topicFilter)).length,
+      new: problems.filter(p => baseFilter(p) && p.status === 'new' && (difficultyFilter === 'all' || p.difficulty === difficultyFilter) && (!topicFilter || p.topic === topicFilter)).length,
+      due: problems.filter(p => baseFilter(p) && p.status === 'due' && (difficultyFilter === 'all' || p.difficulty === difficultyFilter) && (!topicFilter || p.topic === topicFilter)).length,
+      upcoming: problems.filter(p => baseFilter(p) && p.status === 'upcoming' && (difficultyFilter === 'all' || p.difficulty === difficultyFilter) && (!topicFilter || p.topic === topicFilter)).length,
+      mastered: problems.filter(p => baseFilter(p) && p.status === 'mastered' && (difficultyFilter === 'all' || p.difficulty === difficultyFilter) && (!topicFilter || p.topic === topicFilter)).length,
+      retired: problems.filter(p => baseFilter(p) && p.status === 'retired' && (difficultyFilter === 'all' || p.difficulty === difficultyFilter) && (!topicFilter || p.topic === topicFilter)).length,
+    };
+
+    // Difficulty counts (apply status and topic filters)
+    const difficultyCounts: Record<string, number> = {
+      all: problems.filter(p => baseFilter(p) && (statusFilter === 'all' || p.status === statusFilter) && (!topicFilter || p.topic === topicFilter)).length,
+      Easy: problems.filter(p => baseFilter(p) && p.difficulty === 'Easy' && (statusFilter === 'all' || p.status === statusFilter) && (!topicFilter || p.topic === topicFilter)).length,
+      Medium: problems.filter(p => baseFilter(p) && p.difficulty === 'Medium' && (statusFilter === 'all' || p.status === statusFilter) && (!topicFilter || p.topic === topicFilter)).length,
+      Hard: problems.filter(p => baseFilter(p) && p.difficulty === 'Hard' && (statusFilter === 'all' || p.status === statusFilter) && (!topicFilter || p.topic === topicFilter)).length,
+    };
+
+    // Topic counts (apply status and difficulty filters)
+    const topicCounts: Record<string, number> = { all: problems.filter(p => baseFilter(p) && (statusFilter === 'all' || p.status === statusFilter) && (difficultyFilter === 'all' || p.difficulty === difficultyFilter)).length };
+    for (const topic of allTopics) {
+      topicCounts[topic] = problems.filter(p => baseFilter(p) && p.topic === topic && (statusFilter === 'all' || p.status === statusFilter) && (difficultyFilter === 'all' || p.difficulty === difficultyFilter)).length;
+    }
+
+    return { statusCounts, difficultyCounts, topicCounts };
+  }, [problems, statusFilter, difficultyFilter, topicFilter, searchQuery]);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
       {/* Sidebar with Pattern Mastery */}
@@ -134,28 +168,68 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
           </div>
           
           <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-            <SelectTrigger className="w-[140px] bg-secondary border-0">
+            <SelectTrigger className="w-[160px] bg-secondary border-0">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent className="bg-popover">
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="new">New</SelectItem>
-              <SelectItem value="due">Due</SelectItem>
-              <SelectItem value="upcoming">Scheduled</SelectItem>
-              <SelectItem value="mastered">Mastered</SelectItem>
-              <SelectItem value="retired">Retired</SelectItem>
+              <SelectItem value="all">
+                <span className="flex items-center justify-between w-full gap-2">
+                  All Status <span className="text-xs text-muted-foreground">({filterCounts.statusCounts.all})</span>
+                </span>
+              </SelectItem>
+              <SelectItem value="new">
+                <span className="flex items-center justify-between w-full gap-2">
+                  New <span className="text-xs text-muted-foreground">({filterCounts.statusCounts.new})</span>
+                </span>
+              </SelectItem>
+              <SelectItem value="due">
+                <span className="flex items-center justify-between w-full gap-2">
+                  Due <span className="text-xs text-muted-foreground">({filterCounts.statusCounts.due})</span>
+                </span>
+              </SelectItem>
+              <SelectItem value="upcoming">
+                <span className="flex items-center justify-between w-full gap-2">
+                  Scheduled <span className="text-xs text-muted-foreground">({filterCounts.statusCounts.upcoming})</span>
+                </span>
+              </SelectItem>
+              <SelectItem value="mastered">
+                <span className="flex items-center justify-between w-full gap-2">
+                  Mastered <span className="text-xs text-muted-foreground">({filterCounts.statusCounts.mastered})</span>
+                </span>
+              </SelectItem>
+              <SelectItem value="retired">
+                <span className="flex items-center justify-between w-full gap-2">
+                  Retired <span className="text-xs text-muted-foreground">({filterCounts.statusCounts.retired})</span>
+                </span>
+              </SelectItem>
             </SelectContent>
           </Select>
 
           <Select value={difficultyFilter} onValueChange={(v) => setDifficultyFilter(v as DifficultyFilter)}>
-            <SelectTrigger className="w-[140px] bg-secondary border-0">
+            <SelectTrigger className="w-[160px] bg-secondary border-0">
               <SelectValue placeholder="Difficulty" />
             </SelectTrigger>
             <SelectContent className="bg-popover">
-              <SelectItem value="all">All Difficulty</SelectItem>
-              <SelectItem value="Easy">Easy</SelectItem>
-              <SelectItem value="Medium">Medium</SelectItem>
-              <SelectItem value="Hard">Hard</SelectItem>
+              <SelectItem value="all">
+                <span className="flex items-center justify-between w-full gap-2">
+                  All Difficulty <span className="text-xs text-muted-foreground">({filterCounts.difficultyCounts.all})</span>
+                </span>
+              </SelectItem>
+              <SelectItem value="Easy">
+                <span className="flex items-center justify-between w-full gap-2">
+                  Easy <span className="text-xs text-muted-foreground">({filterCounts.difficultyCounts.Easy})</span>
+                </span>
+              </SelectItem>
+              <SelectItem value="Medium">
+                <span className="flex items-center justify-between w-full gap-2">
+                  Medium <span className="text-xs text-muted-foreground">({filterCounts.difficultyCounts.Medium})</span>
+                </span>
+              </SelectItem>
+              <SelectItem value="Hard">
+                <span className="flex items-center justify-between w-full gap-2">
+                  Hard <span className="text-xs text-muted-foreground">({filterCounts.difficultyCounts.Hard})</span>
+                </span>
+              </SelectItem>
             </SelectContent>
           </Select>
 
@@ -163,13 +237,21 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
             value={topicFilter || 'all'} 
             onValueChange={(v) => setTopicFilter(v === 'all' ? null : v as Topic)}
           >
-            <SelectTrigger className="w-[180px] bg-secondary border-0">
+            <SelectTrigger className="w-[200px] bg-secondary border-0">
               <SelectValue placeholder="Topic" />
             </SelectTrigger>
             <SelectContent className="bg-popover max-h-[300px]">
-              <SelectItem value="all">All Topics</SelectItem>
+              <SelectItem value="all">
+                <span className="flex items-center justify-between w-full gap-2">
+                  All Topics <span className="text-xs text-muted-foreground">({filterCounts.topicCounts.all})</span>
+                </span>
+              </SelectItem>
               {allTopics.map(topic => (
-                <SelectItem key={topic} value={topic}>{topic}</SelectItem>
+                <SelectItem key={topic} value={topic}>
+                  <span className="flex items-center justify-between w-full gap-2">
+                    {topic} <span className="text-xs text-muted-foreground">({filterCounts.topicCounts[topic]})</span>
+                  </span>
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
