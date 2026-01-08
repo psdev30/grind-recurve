@@ -3,7 +3,7 @@ import { ProblemCard } from './ProblemCard';
 import { PatternMasteryStats } from './PatternMasteryStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { allTopics, Topic } from '@/data/neetcode150';
-import { ChevronDown, ChevronRight, Filter, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Filter, X, Archive } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   Select,
@@ -142,6 +142,16 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
               ))}
             </SelectContent>
           </Select>
+
+          <Button
+            variant={statusFilter === 'retired' ? 'default' : 'outline'}
+            size="sm"
+            className="gap-1.5"
+            onClick={() => setStatusFilter(statusFilter === 'retired' ? 'all' : 'retired')}
+          >
+            <Archive className="w-4 h-4" />
+            Retired
+          </Button>
 
           {topicFilter && (
             <Badge 
