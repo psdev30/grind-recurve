@@ -5,6 +5,7 @@ import { Settings } from './useSettings';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { validateReviewInput, validateNotesInput } from '@/lib/validationSchemas';
 
 export type { ReviewData };
 
@@ -268,6 +269,24 @@ export const useProblemsStore = () => {
     const problem = neetcode150Problems.find(p => p.id === problemId);
     if (!problem) return;
 
+    // Validate and sanitize input
+    const validationResult = validateReviewInput({
+      score,
+      timeSpentSeconds,
+      notes,
+      timeComplexity,
+      spaceComplexity,
+      codeSolution,
+    });
+
+    if (!validationResult.success) {
+      const errorMessage = validationResult.error.errors[0]?.message || 'Invalid input';
+      toast.error('Validation error', { description: errorMessage });
+      return;
+    }
+
+    const validatedData = validationResult.data;
+
     const existing = reviewDataMap[problemId];
     const reviewCount = (existing?.reviewCount || 0) + 1;
     const previousInterval = existing?.interval || 1;
@@ -275,21 +294,21 @@ export const useProblemsStore = () => {
     
     // Use SM-2 algorithm for next review calculation
     const { nextDate, newEaseFactor, newInterval } = calculateNextReview(
-      score, 
+      validatedData.score, 
       reviewCount,
       previousInterval,
       currentEaseFactor
     );
-    const totalTimeSpent = (existing?.totalTimeSpent || 0) + timeSpentSeconds;
+    const totalTimeSpent = (existing?.totalTimeSpent || 0) + validatedData.timeSpentSeconds;
 
-    // Create note entry for history
+    // Create note entry for history with sanitized data
     const newNoteEntry: NoteEntry = {
       date: new Date().toISOString(),
-      notes: notes || '',
-      score,
-      timeSpent: timeSpentSeconds,
-      timeComplexity: timeComplexity || '',
-      spaceComplexity: spaceComplexity || '',
+      notes: validatedData.notes || '',
+      score: validatedData.score,
+      timeSpent: validatedData.timeSpentSeconds,
+      timeComplexity: validatedData.timeComplexity || '',
+      spaceComplexity: validatedData.spaceComplexity || '',
     };
 
     // Add to notes history (prepend to show newest first)
@@ -298,16 +317,16 @@ export const useProblemsStore = () => {
     const newReviewData: ReviewData = {
       problemId,
       lastReviewed: new Date().toISOString(),
-      score,
+      score: validatedData.score,
       reviewCount,
       nextReview: nextDate.toISOString(),
-      notes: notes || '',
-      timeComplexity: timeComplexity ?? existing?.timeComplexity ?? '',
-      spaceComplexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
-      timeSpentSeconds,
+      notes: validatedData.notes || '',
+      timeComplexity: validatedData.timeComplexity ?? existing?.timeComplexity ?? '',
+      spaceComplexity: validatedData.spaceComplexity ?? existing?.spaceComplexity ?? '',
+      timeSpentSeconds: validatedData.timeSpentSeconds,
       totalTimeSpent,
       notesHistory,
-      codeSolution: codeSolution ?? existing?.codeSolution ?? '',
+      codeSolution: validatedData.codeSolution ?? existing?.codeSolution ?? '',
       easinessFactor: newEaseFactor,
       interval: newInterval,
     };
@@ -328,15 +347,15 @@ export const useProblemsStore = () => {
           {
             user_id: user.id,
             problem_name: problem.name,
-            score,
-            time_spent: timeSpentSeconds,
-            notes: notes || '',
+            score: validatedData.score,
+            time_spent: validatedData.timeSpentSeconds,
+            notes: validatedData.notes || '',
             last_reviewed: new Date().toISOString(),
             next_review: nextDate.toISOString(),
             review_count: reviewCount,
-            time_complexity: timeComplexity ?? existing?.timeComplexity ?? '',
-            space_complexity: spaceComplexity ?? existing?.spaceComplexity ?? '',
-            code_solution: codeSolution ?? existing?.codeSolution ?? '',
+            time_complexity: validatedData.timeComplexity ?? existing?.timeComplexity ?? '',
+            space_complexity: validatedData.spaceComplexity ?? existing?.spaceComplexity ?? '',
+            code_solution: validatedData.codeSolution ?? existing?.codeSolution ?? '',
             notes_history: JSON.parse(JSON.stringify(notesHistory)),
           }
         ], { onConflict: 'user_id,problem_name' });
@@ -355,6 +374,23 @@ export const useProblemsStore = () => {
     codeSolution?: string
   ) => {
     const problem = neetcode150Problems.find(p => p.id === problemId);
+    if (!problem) return;
+
+    // Validate and sanitize input
+    const validationResult = validateNotesInput({
+      notes,
+      timeComplexity,
+      spaceComplexity,
+      codeSolution,
+    });
+
+    if (!validationResult.success) {
+      const errorMessage = validationResult.error.errors[0]?.message || 'Invalid input';
+      toast.error('Validation error', { description: errorMessage });
+      return;
+    }
+
+    const validatedData = validationResult.data;
     const existing = reviewDataMap[problemId];
     
     // Allow updating code solution even without existing review data
@@ -375,23 +411,23 @@ export const useProblemsStore = () => {
       ...prev,
       [problemId]: {
         ...currentData,
-        notes,
-        timeComplexity,
-        spaceComplexity,
-        codeSolution: codeSolution ?? currentData.codeSolution,
+        notes: validatedData.notes,
+        timeComplexity: validatedData.timeComplexity,
+        spaceComplexity: validatedData.spaceComplexity,
+        codeSolution: validatedData.codeSolution ?? currentData.codeSolution,
       }
     }));
 
     // Save to database if authenticated
-    if (user && problem) {
+    if (user) {
       const updateData: Record<string, any> = { 
-        notes,
-        time_complexity: timeComplexity,
-        space_complexity: spaceComplexity,
+        notes: validatedData.notes,
+        time_complexity: validatedData.timeComplexity,
+        space_complexity: validatedData.spaceComplexity,
       };
       
-      if (codeSolution !== undefined) {
-        updateData.code_solution = codeSolution;
+      if (validatedData.codeSolution !== undefined) {
+        updateData.code_solution = validatedData.codeSolution;
       }
 
       if (existing) {
