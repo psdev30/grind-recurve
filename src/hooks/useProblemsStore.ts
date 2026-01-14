@@ -10,10 +10,24 @@ export type { ReviewData };
 
 const STORAGE_KEY = 'neetcode150-review-data';
 const COMPLETED_TODAY_KEY = 'neetcode150-completed-today';
+const TODAYS_PLAN_KEY = 'neetcode150-todays-plan';
 
 export interface ProblemWithReview extends Problem {
   reviewData?: ReviewData;
   status: 'new' | 'due' | 'upcoming' | 'mastered' | 'retired';
+}
+
+// Snapshot of a problem when it was added to today's plan
+interface PlannedProblem {
+  id: number;
+  effort: number; // Effort at the time of planning
+  status: 'new' | 'due' | 'upcoming' | 'mastered' | 'retired'; // Status when planned
+}
+
+interface TodaysPlan {
+  date: string;
+  problems: PlannedProblem[];
+  completedIds: number[];
 }
 
 // Get today's date string for tracking daily completions (in EST timezone)
@@ -21,8 +35,33 @@ const getTodayString = () => {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 };
 
-// Load completed problems for today from localStorage
+// Load today's plan from localStorage
+const loadTodaysPlan = (): TodaysPlan | null => {
+  const stored = localStorage.getItem(TODAYS_PLAN_KEY);
+  if (!stored) return null;
+  try {
+    const plan = JSON.parse(stored) as TodaysPlan;
+    if (plan.date === getTodayString()) {
+      return plan;
+    }
+  } catch (e) {
+    console.error('Failed to parse today\'s plan:', e);
+  }
+  return null;
+};
+
+// Save today's plan to localStorage
+const saveTodaysPlan = (plan: TodaysPlan) => {
+  localStorage.setItem(TODAYS_PLAN_KEY, JSON.stringify(plan));
+};
+
+// Load completed problems for today from localStorage (legacy support)
 const loadCompletedToday = (): Set<number> => {
+  const plan = loadTodaysPlan();
+  if (plan) {
+    return new Set(plan.completedIds);
+  }
+  // Legacy fallback
   const stored = localStorage.getItem(COMPLETED_TODAY_KEY);
   if (!stored) return new Set();
   try {
@@ -36,7 +75,7 @@ const loadCompletedToday = (): Set<number> => {
   return new Set();
 };
 
-// Save completed problems for today to localStorage
+// Legacy save function (will be replaced by plan-based saving)
 const saveCompletedToday = (ids: Set<number>) => {
   localStorage.setItem(COMPLETED_TODAY_KEY, JSON.stringify({
     date: getTodayString(),
@@ -49,12 +88,32 @@ export const useProblemsStore = () => {
   const [reviewDataMap, setReviewDataMap] = useState<Record<number, ReviewData>>({});
   const [loading, setLoading] = useState(true);
   const [completedToday, setCompletedToday] = useState<Set<number>>(() => loadCompletedToday());
+  const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | null>(() => loadTodaysPlan());
   const hasMigrated = useRef(false);
+  const planInitialized = useRef(false);
 
-  // Save completedToday to localStorage whenever it changes
+  // Save today's plan to localStorage whenever it changes (excluding completedIds sync)
   useEffect(() => {
+    if (todaysPlan) {
+      saveTodaysPlan(todaysPlan);
+    }
+  }, [todaysPlan]);
+
+  // Sync completedToday with plan and legacy storage
+  useEffect(() => {
+    // Update plan's completedIds - but only if the arrays are actually different
+    if (todaysPlan) {
+      const currentCompletedSet = new Set(todaysPlan.completedIds);
+      const hasChanges = completedToday.size !== currentCompletedSet.size || 
+        Array.from(completedToday).some(id => !currentCompletedSet.has(id));
+      
+      if (hasChanges) {
+        setTodaysPlan(prev => prev ? { ...prev, completedIds: Array.from(completedToday) } : null);
+      }
+    }
+    // Legacy support
     saveCompletedToday(completedToday);
-  }, [completedToday]);
+  }, [completedToday, todaysPlan]);
 
   // Migrate localStorage data to cloud on first login
   const migrateLocalStorageToCloud = useCallback(async (userId: string) => {
@@ -526,33 +585,15 @@ export const useProblemsStore = () => {
     }));
   }, [reviewDataMap]);
 
-  const getTodaysProblems = useCallback((settings: Settings): ProblemWithReview[] => {
+  // Generate a fresh plan based on current data (called only once per day)
+  const generateTodaysPlan = useCallback((settings: Settings): PlannedProblem[] => {
     const problems = getProblemsWithReview();
     
-    // FIRST: Calculate effort already spent on completed-today problems
-    const completedEffort = problems
-      .filter(p => completedToday.has(p.id))
-      .reduce((sum, p) => {
-        return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
-      }, 0);
-    
-    // Count new problems completed today
-    const newProblemsCompletedToday = problems
-      .filter(p => completedToday.has(p.id) && p.reviewData?.reviewCount === 1)
-      .length;
-    
-    // Calculate remaining budget after completed problems
-    let remainingBudget = settings.dailyEffortBudget - completedEffort;
-    
-    // If budget is exhausted, return empty - no more problems today
-    if (remainingBudget <= 0) {
-      return [];
-    }
+    let remainingBudget = settings.dailyEffortBudget;
     
     // Priority 1: Due for review (sorted by urgency - oldest first, then by lower score)
-    // Exclude already completed problems
     const dueProblems = problems
-      .filter(p => p.status === 'due' && !completedToday.has(p.id))
+      .filter(p => p.status === 'due')
       .sort((a, b) => {
         const dateA = new Date(a.reviewData?.nextReview || 0);
         const dateB = new Date(b.reviewData?.nextReview || 0);
@@ -566,37 +607,30 @@ export const useProblemsStore = () => {
 
     // Priority 2: New problems - collect from ALL topics, sorted by curriculum order
     const allNewProblems = problems
-      .filter(p => p.status === 'new' && !completedToday.has(p.id))
+      .filter(p => p.status === 'new')
       .sort((a, b) => {
-        // First by topic order (curriculum order)
         const topicDiff = getTopicOrder(a.topic) - getTopicOrder(b.topic);
         if (topicDiff !== 0) return topicDiff;
-        // Then by order within topic
         if (a.order !== b.order) return a.order - b.order;
-        // Then by difficulty (easier first)
         const diffOrder: Record<Difficulty, number> = { Easy: 1, Medium: 2, Hard: 3 };
         return diffOrder[a.difficulty] - diffOrder[b.difficulty];
       });
 
-    const todaysProblems: ProblemWithReview[] = [];
+    const plannedProblems: PlannedProblem[] = [];
     const difficultyCount: Record<Difficulty, number> = { Easy: 0, Medium: 0, Hard: 0 };
     
-    // Calculate how many new problems we still need to add today
+    // Reserve budget for new problems first (guarantee learning progress)
     const minNewProblems = settings.minNewProblemsPerDay ?? 1;
-    const newProblemsNeeded = Math.max(0, minNewProblems - newProblemsCompletedToday);
-    
-    // RESERVE budget for new problems first (guarantee learning progress)
-    // Estimate effort for the next N new problems
     let reservedForNew = 0;
-    const newProblemsToReserve: ProblemWithReview[] = [];
+    const newProblemsToReserve: { problem: ProblemWithReview; effort: number }[] = [];
     
     for (const problem of allNewProblems) {
-      if (newProblemsToReserve.length >= newProblemsNeeded) break;
+      if (newProblemsToReserve.length >= minNewProblems) break;
       if (problem.difficulty === 'Hard' && difficultyCount.Hard >= settings.maxHardPerDay) continue;
       if (problem.difficulty === 'Medium' && difficultyCount.Medium >= settings.maxMediumPerDay) continue;
       
       const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status, settings);
-      newProblemsToReserve.push(problem);
+      newProblemsToReserve.push({ problem, effort });
       reservedForNew += effort;
       difficultyCount[problem.difficulty]++;
     }
@@ -612,8 +646,8 @@ export const useProblemsStore = () => {
     // Add due problems (with reserved budget limit)
     for (const problem of dueProblems) {
       const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status, settings);
-      if (reviewBudget >= effort || (todaysProblems.length === 0 && newProblemsToReserve.length === 0)) {
-        todaysProblems.push(problem);
+      if (reviewBudget >= effort || (plannedProblems.length === 0 && newProblemsToReserve.length === 0)) {
+        plannedProblems.push({ id: problem.id, effort, status: problem.status });
         reviewBudget -= effort;
         difficultyCount[problem.difficulty]++;
       }
@@ -621,82 +655,114 @@ export const useProblemsStore = () => {
     }
 
     // Add the reserved new problems
-    for (const problem of newProblemsToReserve) {
-      todaysProblems.push(problem);
+    for (const { problem, effort } of newProblemsToReserve) {
+      plannedProblems.push({ id: problem.id, effort, status: problem.status });
       difficultyCount[problem.difficulty]++;
     }
     
     // Recalculate remaining budget
-    remainingBudget = remainingBudget - todaysProblems.reduce((sum, p) => 
-      sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings), 0
-    );
+    remainingBudget = remainingBudget - plannedProblems.reduce((sum, p) => sum + p.effort, 0);
 
     // Fill with MORE new problems if budget remains
-    const addedNewIds = new Set(newProblemsToReserve.map(p => p.id));
+    const addedNewIds = new Set(newProblemsToReserve.map(r => r.problem.id));
     for (const problem of allNewProblems) {
       if (remainingBudget <= 0) break;
-      if (addedNewIds.has(problem.id)) continue; // Already added
+      if (addedNewIds.has(problem.id)) continue;
       
       if (problem.difficulty === 'Hard' && difficultyCount.Hard >= settings.maxHardPerDay) continue;
       if (problem.difficulty === 'Medium' && difficultyCount.Medium >= settings.maxMediumPerDay) continue;
       
       const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status, settings);
       if (remainingBudget >= effort) {
-        todaysProblems.push(problem);
+        plannedProblems.push({ id: problem.id, effort, status: problem.status });
         remainingBudget -= effort;
         difficultyCount[problem.difficulty]++;
       }
     }
 
-    // Sort final list: due problems first, then new problems (by curriculum order)
+    return plannedProblems;
+  }, [getProblemsWithReview]);
+
+  // Initialize or get today's plan - generates once per day, then uses snapshot
+  const getOrCreateTodaysPlan = useCallback((settings: Settings): TodaysPlan => {
+    // If we have a valid plan for today, return it
+    if (todaysPlan && todaysPlan.date === getTodayString()) {
+      return todaysPlan;
+    }
+    
+    // Generate new plan for today
+    const problems = generateTodaysPlan(settings);
+    const newPlan: TodaysPlan = {
+      date: getTodayString(),
+      problems,
+      completedIds: Array.from(completedToday),
+    };
+    
+    // Only set state if not already initialized (to avoid infinite loops)
+    if (!planInitialized.current || todaysPlan?.date !== getTodayString()) {
+      planInitialized.current = true;
+      setTodaysPlan(newPlan);
+    }
+    
+    return newPlan;
+  }, [todaysPlan, generateTodaysPlan, completedToday]);
+
+  const getTodaysProblems = useCallback((settings: Settings): ProblemWithReview[] => {
+    const problems = getProblemsWithReview();
+    const plan = getOrCreateTodaysPlan(settings);
+    
+    // Get problems from the plan, excluding completed ones
+    const planIds = new Set(plan.problems.map(p => p.id));
+    const todaysProblems = problems.filter(p => planIds.has(p.id) && !completedToday.has(p.id));
+    
+    // Sort: use original status from plan, not current status
     return todaysProblems.sort((a, b) => {
-      // Due problems first
-      if (a.status === 'due' && b.status !== 'due') return -1;
-      if (a.status !== 'due' && b.status === 'due') return 1;
-      // For new problems, sort by curriculum order
-      if (a.status === 'new' && b.status === 'new') {
+      const planA = plan.problems.find(p => p.id === a.id);
+      const planB = plan.problems.find(p => p.id === b.id);
+      const statusA = planA?.status || a.status;
+      const statusB = planB?.status || b.status;
+      
+      if (statusA === 'due' && statusB !== 'due') return -1;
+      if (statusA !== 'due' && statusB === 'due') return 1;
+      if (statusA === 'new' && statusB === 'new') {
         const topicDiff = getTopicOrder(a.topic) - getTopicOrder(b.topic);
         if (topicDiff !== 0) return topicDiff;
         return a.order - b.order;
       }
       return 0;
     });
-  }, [getProblemsWithReview, completedToday]);
+  }, [getProblemsWithReview, getOrCreateTodaysPlan, completedToday]);
 
   // Get remaining problems (excluding completed today)
   const getRemainingTodaysProblems = useCallback((settings: Settings): ProblemWithReview[] => {
-    const allTodaysProblems = getTodaysProblems(settings);
-    return allTodaysProblems.filter(p => !completedToday.has(p.id));
-  }, [getTodaysProblems, completedToday]);
+    return getTodaysProblems(settings);
+  }, [getTodaysProblems]);
 
-  // Get effort stats for today (used vs remaining)
+  // Get effort stats for today - uses SNAPSHOT effort values from plan
   const getTodaysEffortStats = useCallback((settings: Settings) => {
-    const problems = getProblemsWithReview();
-    const remainingProblems = getTodaysProblems(settings);
+    const plan = getOrCreateTodaysPlan(settings);
     
-    // Calculate effort from completed problems today
-    const usedEffort = problems
+    // Calculate effort using SNAPSHOT values - this is the key fix!
+    const usedEffort = plan.problems
       .filter(p => completedToday.has(p.id))
-      .reduce((sum, p) => {
-        return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
-      }, 0);
+      .reduce((sum, p) => sum + p.effort, 0);
     
-    // Calculate remaining effort from problems still to do
-    const remainingEffort = remainingProblems.reduce((sum, p) => {
-      return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
-    }, 0);
+    // Remaining effort from problems still to do - use SNAPSHOT effort
+    const remainingProblems = plan.problems.filter(p => !completedToday.has(p.id));
+    const remainingEffort = remainingProblems.reduce((sum, p) => sum + p.effort, 0);
 
-    const totalPlanned = usedEffort + remainingEffort;
+    const totalPlanned = plan.problems.reduce((sum, p) => sum + p.effort, 0);
+    const completedCount = plan.problems.filter(p => completedToday.has(p.id)).length;
     
     return { 
       used: usedEffort, 
       remaining: Math.max(0, settings.dailyEffortBudget - usedEffort),
       total: totalPlanned,
       budget: settings.dailyEffortBudget,
-      completedCount: completedToday.size,
+      completedCount,
       remainingCount: remainingProblems.length
     };
-  }, [getProblemsWithReview, getTodaysProblems, completedToday]);
+  }, [getOrCreateTodaysPlan, completedToday]);
 
   const getStats = useCallback(() => {
     const problems = getProblemsWithReview();
@@ -735,18 +801,19 @@ export const useProblemsStore = () => {
   }, [getProblemsWithReview]);
 
   const getTodaysEffort = useCallback((settings: Settings) => {
-    const todaysProblems = getTodaysProblems(settings);
-    const totalEffort = todaysProblems.reduce((sum, p) => {
-      return sum + calculateProblemEffort(p.difficulty, p.reviewData, p.status, settings);
-    }, 0);
+    const plan = getOrCreateTodaysPlan(settings);
+    const totalEffort = plan.problems.reduce((sum, p) => sum + p.effort, 0);
     return { used: totalEffort, budget: settings.dailyEffortBudget };
-  }, [getTodaysProblems]);
+  }, [getOrCreateTodaysPlan]);
 
   const resetProgress = useCallback(async () => {
     setReviewDataMap({});
     setCompletedToday(new Set());
+    setTodaysPlan(null);
+    planInitialized.current = false;
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(COMPLETED_TODAY_KEY);
+    localStorage.removeItem(TODAYS_PLAN_KEY);
     
     if (user) {
       const { error } = await supabase
