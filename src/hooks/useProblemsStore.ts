@@ -236,14 +236,43 @@ export const useProblemsStore = () => {
           // This ensures the plan reflects the correct review statuses
           const existingPlan = loadTodaysPlan();
           if (existingPlan && Object.keys(map).length > 0) {
-            // Check if the plan was generated with stale data (i.e., problems marked as 'new' that have review data)
-            const hasStaleData = existingPlan.problems.some(plannedProblem => {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            // Get all due problems from cloud data
+            const dueProblemsFromCloud = neetcode150Problems.filter(p => {
+              const reviewData = map[p.id];
+              if (!reviewData || !reviewData.nextReview) return false;
+              const nextReviewDate = new Date(reviewData.nextReview);
+              return nextReviewDate <= today && !reviewData.retired;
+            });
+            
+            // Check if plan has stale data:
+            // 1. Problems marked as 'new' that actually have review data
+            // 2. Due problems from cloud that aren't in the plan
+            // 3. Problems in plan marked as 'due' that aren't actually due
+            const plannedIds = new Set(existingPlan.problems.map(p => p.id));
+            
+            const hasNewMarkedAsReviewed = existingPlan.problems.some(plannedProblem => {
               const reviewData = map[plannedProblem.id];
-              // If the plan says it's 'new' but we have review data, it's stale
               return plannedProblem.status === 'new' && reviewData && reviewData.reviewCount > 0;
             });
             
-            if (hasStaleData) {
+            const hasMissingDueProblems = dueProblemsFromCloud.some(p => !plannedIds.has(p.id));
+            
+            const hasWrongStatus = existingPlan.problems.some(plannedProblem => {
+              const reviewData = map[plannedProblem.id];
+              if (!reviewData || !reviewData.nextReview) {
+                // Plan says 'due' but no review data means it should be 'new'
+                return plannedProblem.status === 'due';
+              }
+              const nextReviewDate = new Date(reviewData.nextReview);
+              const isDue = nextReviewDate <= today && !reviewData.retired;
+              // Plan says 'due' but it's not actually due (e.g., upcoming)
+              return plannedProblem.status === 'due' && !isDue;
+            });
+            
+            if (hasNewMarkedAsReviewed || hasMissingDueProblems || hasWrongStatus) {
               // Clear the stale plan so it regenerates
               localStorage.removeItem(TODAYS_PLAN_KEY);
               setTodaysPlan(null);
