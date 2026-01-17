@@ -231,6 +231,25 @@ export const useProblemsStore = () => {
             }
           });
           setReviewDataMap(map);
+          
+          // Invalidate today's plan so it regenerates with fresh cloud data
+          // This ensures the plan reflects the correct review statuses
+          const existingPlan = loadTodaysPlan();
+          if (existingPlan && Object.keys(map).length > 0) {
+            // Check if the plan was generated with stale data (i.e., problems marked as 'new' that have review data)
+            const hasStaleData = existingPlan.problems.some(plannedProblem => {
+              const reviewData = map[plannedProblem.id];
+              // If the plan says it's 'new' but we have review data, it's stale
+              return plannedProblem.status === 'new' && reviewData && reviewData.reviewCount > 0;
+            });
+            
+            if (hasStaleData) {
+              // Clear the stale plan so it regenerates
+              localStorage.removeItem(TODAYS_PLAN_KEY);
+              setTodaysPlan(null);
+              planInitialized.current = false;
+            }
+          }
         }
       } else {
         hasMigrated.current = false;

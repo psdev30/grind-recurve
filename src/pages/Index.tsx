@@ -17,6 +17,7 @@ const Index = () => {
   const { settings, updateSettings, resetSettings } = useSettings();
   const {
     reviewDataMap,
+    loading,
     updateReview,
     updateNotes,
     skipProblem,
@@ -85,11 +86,12 @@ const Index = () => {
     });
   };
 
-  const problems = getProblemsWithReview();
-  const todaysProblems = getRemainingTodaysProblems(settings);
-  const stats = getStats();
-  const timeStats = getTimeStats();
-  const effortStats = getTodaysEffortStats(settings);
+  // Wait for data to load before generating the plan
+  const problems = loading ? [] : getProblemsWithReview();
+  const todaysProblems = loading ? [] : getRemainingTodaysProblems(settings);
+  const stats = loading ? { total: 0, new: 0, due: 0, upcoming: 0, mastered: 0, retired: 0, completed: 0 } : getStats();
+  const timeStats = loading ? { Easy: 0, Medium: 0, Hard: 0 } : getTimeStats();
+  const effortStats = loading ? { used: 0, remaining: 0, total: 0, budget: settings.dailyEffortBudget, completedCount: 0, remainingCount: 0 } : getTodaysEffortStats(settings);
   const allProblems = problems;
 
   return (
@@ -97,6 +99,15 @@ const Index = () => {
       <Header onReset={handleReset} reviewDataMap={reviewDataMap} onImport={importData} />
 
       <main className="container mx-auto px-4 py-8">
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+              <p className="text-muted-foreground">Loading your progress...</p>
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Tab Navigation */}
         <div className="flex items-center gap-1 p-1 bg-secondary rounded-lg w-fit mb-8">
           <button
@@ -187,6 +198,8 @@ const Index = () => {
             onUpdate={updateSettings}
             onReset={resetSettings}
           />
+        )}
+          </>
         )}
       </main>
     </div>
