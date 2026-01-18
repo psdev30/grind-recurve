@@ -670,10 +670,12 @@ export const useProblemsStore = () => {
   }, [reviewDataMap]);
 
   // Generate a fresh plan based on current data (called only once per day)
-  const generateTodaysPlan = useCallback((settings: Settings): PlannedProblem[] => {
+  // alreadyCompletedEffort accounts for problems completed today before plan regeneration
+  const generateTodaysPlan = useCallback((settings: Settings, alreadyCompletedEffort: number = 0): PlannedProblem[] => {
     const problems = getProblemsWithReview();
     
-    let remainingBudget = settings.dailyEffortBudget;
+    // Subtract already completed effort from budget
+    let remainingBudget = settings.dailyEffortBudget - alreadyCompletedEffort;
     
     // Priority 1: Due for review (sorted by urgency - oldest first, then by lower score)
     const dueProblems = problems
@@ -774,11 +776,20 @@ export const useProblemsStore = () => {
       return todaysPlan;
     }
     
-    // Generate new plan for today
-    const problems = generateTodaysPlan(settings);
+    // Calculate effort already spent today (from completedToday problems)
+    const problems = getProblemsWithReview();
+    const alreadyCompletedEffort = Array.from(completedToday).reduce((sum, id) => {
+      const problem = problems.find(p => p.id === id);
+      if (!problem) return sum;
+      const effort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status, settings);
+      return sum + effort;
+    }, 0);
+    
+    // Generate new plan for today, accounting for already completed effort
+    const plannedProblems = generateTodaysPlan(settings, alreadyCompletedEffort);
     const newPlan: TodaysPlan = {
       date: getTodayString(),
-      problems,
+      problems: plannedProblems,
       completedIds: Array.from(completedToday),
     };
     
@@ -789,7 +800,7 @@ export const useProblemsStore = () => {
     }
     
     return newPlan;
-  }, [todaysPlan, generateTodaysPlan, completedToday]);
+  }, [todaysPlan, generateTodaysPlan, completedToday, getProblemsWithReview]);
 
   const getTodaysProblems = useCallback((settings: Settings): ProblemWithReview[] => {
     const problems = getProblemsWithReview();
