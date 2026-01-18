@@ -2,9 +2,10 @@ import { ProblemCard } from './ProblemCard';
 import { StatsCard } from './StatsCard';
 import { TopicProgressStats } from './TopicProgressStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
-import { Target, Flame, CheckCircle, Clock, Timer, Zap, TrendingDown, Archive } from 'lucide-react';
+import { Target, Flame, CheckCircle, Clock, Timer, Zap, TrendingDown, Archive, Plus, Sparkles } from 'lucide-react';
 import { formatTime } from '@/lib/spacedRepetition';
 import { Difficulty } from '@/data/neetcode150';
+import { Button } from '@/components/ui/button';
 
 interface TodayViewProps {
   todaysProblems: ProblemWithReview[];
@@ -26,14 +27,17 @@ interface TodayViewProps {
     budget: number;
     completedCount: number;
     remainingCount: number;
+    bonusEffort?: number;
   };
   onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string, codeSolution?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
   onSkip: (problemId: number) => void;
   onRetire: (problemId: number) => void;
+  canRequestBonusProblem?: boolean;
+  onRequestBonusProblem?: () => void;
 }
 
-export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effortStats, onReview, onUpdateNotes, onSkip, onRetire }: TodayViewProps) => {
+export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effortStats, onReview, onUpdateNotes, onSkip, onRetire, canRequestBonusProblem, onRequestBonusProblem }: TodayViewProps) => {
   const dueCount = todaysProblems.filter(p => p.status === 'due').length;
   const newCount = todaysProblems.filter(p => p.status === 'new').length;
 
@@ -172,9 +176,24 @@ export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effor
           <div className="text-center py-12 bg-card rounded-xl border border-border">
             <CheckCircle className="w-12 h-12 mx-auto text-easy mb-4" />
             <h3 className="text-lg font-medium mb-2">All done for today!</h3>
-            <p className="text-muted-foreground">
+            <p className="text-muted-foreground mb-4">
               Great job! Come back tomorrow or explore all problems.
             </p>
+            {canRequestBonusProblem && onRequestBonusProblem && (
+              <Button
+                onClick={onRequestBonusProblem}
+                variant="outline"
+                className="gap-2 border-primary/50 hover:border-primary hover:bg-primary/10"
+              >
+                <Sparkles className="w-4 h-4 text-primary" />
+                <span>Want to do more? Get a bonus problem</span>
+              </Button>
+            )}
+            {effortStats.bonusEffort && effortStats.bonusEffort > 0 && (
+              <p className="text-xs text-muted-foreground mt-4">
+                🌟 Bonus effort today: +{effortStats.bonusEffort}
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-3">

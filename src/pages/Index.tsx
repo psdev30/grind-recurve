@@ -30,6 +30,8 @@ const Index = () => {
     getTimeStats,
     resetProgress,
     importData,
+    requestBonusProblem,
+    canRequestBonusProblem,
   } = useProblemsStore();
 
   const handleReview = (
@@ -91,8 +93,22 @@ const Index = () => {
   const todaysProblems = loading ? [] : getRemainingTodaysProblems(settings);
   const stats = loading ? { total: 0, new: 0, due: 0, upcoming: 0, mastered: 0, retired: 0, completed: 0 } : getStats();
   const timeStats = loading ? { Easy: 0, Medium: 0, Hard: 0 } : getTimeStats();
-  const effortStats = loading ? { used: 0, remaining: 0, total: 0, budget: settings.dailyEffortBudget, completedCount: 0, remainingCount: 0 } : getTodaysEffortStats(settings);
+  const effortStats = loading ? { used: 0, remaining: 0, total: 0, budget: settings.dailyEffortBudget, completedCount: 0, remainingCount: 0, bonusEffort: 0 } : getTodaysEffortStats(settings);
   const allProblems = problems;
+  const canRequestBonus = loading ? false : canRequestBonusProblem(settings);
+
+  const handleRequestBonusProblem = () => {
+    const bonusProblem = requestBonusProblem(settings);
+    if (bonusProblem) {
+      toast.success('Bonus problem added!', {
+        description: `${bonusProblem.name} has been added to your queue.`,
+      });
+    } else {
+      toast.info('No more problems available', {
+        description: 'You\'ve completed or scheduled all available problems!',
+      });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -179,6 +195,8 @@ const Index = () => {
             onUpdateNotes={handleUpdateNotes}
             onSkip={handleSkip}
             onRetire={handleRetire}
+            canRequestBonusProblem={canRequestBonus}
+            onRequestBonusProblem={handleRequestBonusProblem}
           />
         ) : activeTab === 'all' ? (
           <AllProblemsView
