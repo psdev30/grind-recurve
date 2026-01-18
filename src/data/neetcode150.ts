@@ -58,14 +58,13 @@ export const neetcode150Problems: Problem[] = [
   { id: 19, name: "Minimum Window Substring", url: "https://leetcode.com/problems/minimum-window-substring/", neetcodeUrl: "https://neetcode.io/problems/minimum-window-with-characters", difficulty: "Hard", topic: "Sliding Window", order: 5 },
   { id: 20, name: "Sliding Window Maximum", url: "https://leetcode.com/problems/sliding-window-maximum/", neetcodeUrl: "https://neetcode.io/problems/sliding-window-maximum", difficulty: "Hard", topic: "Sliding Window", order: 6 },
 
-  // ===== Stack (7 problems) =====
+  // ===== Stack (6 problems) =====
   { id: 21, name: "Valid Parentheses", url: "https://leetcode.com/problems/valid-parentheses/", neetcodeUrl: "https://neetcode.io/problems/validate-parentheses", difficulty: "Easy", topic: "Stack", order: 1 },
   { id: 22, name: "Min Stack", url: "https://leetcode.com/problems/min-stack/", neetcodeUrl: "https://neetcode.io/problems/minimum-stack", difficulty: "Medium", topic: "Stack", order: 2 },
   { id: 23, name: "Evaluate Reverse Polish Notation", url: "https://leetcode.com/problems/evaluate-reverse-polish-notation/", neetcodeUrl: "https://neetcode.io/problems/evaluate-reverse-polish-notation", difficulty: "Medium", topic: "Stack", order: 3 },
-  { id: 24, name: "Generate Parentheses", url: "https://leetcode.com/problems/generate-parentheses/", neetcodeUrl: "https://neetcode.io/problems/generate-parentheses", difficulty: "Medium", topic: "Stack", order: 4 },
-  { id: 25, name: "Daily Temperatures", url: "https://leetcode.com/problems/daily-temperatures/", neetcodeUrl: "https://neetcode.io/problems/daily-temperatures", difficulty: "Medium", topic: "Stack", order: 5 },
-  { id: 26, name: "Car Fleet", url: "https://leetcode.com/problems/car-fleet/", neetcodeUrl: "https://neetcode.io/problems/car-fleet", difficulty: "Medium", topic: "Stack", order: 6 },
-  { id: 27, name: "Largest Rectangle In Histogram", url: "https://leetcode.com/problems/largest-rectangle-in-histogram/", neetcodeUrl: "https://neetcode.io/problems/largest-rectangle-in-histogram", difficulty: "Hard", topic: "Stack", order: 7 },
+  { id: 25, name: "Daily Temperatures", url: "https://leetcode.com/problems/daily-temperatures/", neetcodeUrl: "https://neetcode.io/problems/daily-temperatures", difficulty: "Medium", topic: "Stack", order: 4 },
+  { id: 26, name: "Car Fleet", url: "https://leetcode.com/problems/car-fleet/", neetcodeUrl: "https://neetcode.io/problems/car-fleet", difficulty: "Medium", topic: "Stack", order: 5 },
+  { id: 27, name: "Largest Rectangle In Histogram", url: "https://leetcode.com/problems/largest-rectangle-in-histogram/", neetcodeUrl: "https://neetcode.io/problems/largest-rectangle-in-histogram", difficulty: "Hard", topic: "Stack", order: 6 },
 
   // ===== Binary Search (7 problems) =====
   { id: 28, name: "Binary Search", url: "https://leetcode.com/problems/binary-search/", neetcodeUrl: "https://neetcode.io/problems/binary-search", difficulty: "Easy", topic: "Binary Search", order: 1 },
@@ -115,16 +114,17 @@ export const neetcode150Problems: Problem[] = [
   { id: 66, name: "Design Twitter", url: "https://leetcode.com/problems/design-twitter/", neetcodeUrl: "https://neetcode.io/problems/design-twitter-feed", difficulty: "Medium", topic: "Heap / Priority Queue", order: 6 },
   { id: 67, name: "Find Median From Data Stream", url: "https://leetcode.com/problems/find-median-from-data-stream/", neetcodeUrl: "https://neetcode.io/problems/find-median-in-a-data-stream", difficulty: "Hard", topic: "Heap / Priority Queue", order: 7 },
 
-  // ===== Backtracking (9 problems) =====
+  // ===== Backtracking (10 problems) =====
   { id: 68, name: "Subsets", url: "https://leetcode.com/problems/subsets/", neetcodeUrl: "https://neetcode.io/problems/subsets", difficulty: "Medium", topic: "Backtracking", order: 1 },
   { id: 69, name: "Combination Sum", url: "https://leetcode.com/problems/combination-sum/", neetcodeUrl: "https://neetcode.io/problems/combination-target-sum", difficulty: "Medium", topic: "Backtracking", order: 2 },
-  { id: 70, name: "Combination Sum II", url: "https://leetcode.com/problems/combination-sum-ii/", neetcodeUrl: "https://neetcode.io/problems/combination-target-sum-ii", difficulty: "Medium", topic: "Backtracking", order: 3 },
-  { id: 71, name: "Permutations", url: "https://leetcode.com/problems/permutations/", neetcodeUrl: "https://neetcode.io/problems/permutations", difficulty: "Medium", topic: "Backtracking", order: 4 },
-  { id: 72, name: "Subsets II", url: "https://leetcode.com/problems/subsets-ii/", neetcodeUrl: "https://neetcode.io/problems/subsets-ii", difficulty: "Medium", topic: "Backtracking", order: 5 },
-  { id: 73, name: "Word Search", url: "https://leetcode.com/problems/word-search/", neetcodeUrl: "https://neetcode.io/problems/search-for-word", difficulty: "Medium", topic: "Backtracking", order: 6 },
-  { id: 74, name: "Palindrome Partitioning", url: "https://leetcode.com/problems/palindrome-partitioning/", neetcodeUrl: "https://neetcode.io/problems/palindrome-partitioning", difficulty: "Medium", topic: "Backtracking", order: 7 },
-  { id: 75, name: "Letter Combinations of a Phone Number", url: "https://leetcode.com/problems/letter-combinations-of-a-phone-number/", neetcodeUrl: "https://neetcode.io/problems/combinations-of-a-phone-number", difficulty: "Medium", topic: "Backtracking", order: 8 },
-  { id: 76, name: "N Queens", url: "https://leetcode.com/problems/n-queens/", neetcodeUrl: "https://neetcode.io/problems/n-queens", difficulty: "Hard", topic: "Backtracking", order: 9 },
+  { id: 24, name: "Generate Parentheses", url: "https://leetcode.com/problems/generate-parentheses/", neetcodeUrl: "https://neetcode.io/problems/generate-parentheses", difficulty: "Medium", topic: "Backtracking", order: 3 },
+  { id: 70, name: "Combination Sum II", url: "https://leetcode.com/problems/combination-sum-ii/", neetcodeUrl: "https://neetcode.io/problems/combination-target-sum-ii", difficulty: "Medium", topic: "Backtracking", order: 4 },
+  { id: 71, name: "Permutations", url: "https://leetcode.com/problems/permutations/", neetcodeUrl: "https://neetcode.io/problems/permutations", difficulty: "Medium", topic: "Backtracking", order: 5 },
+  { id: 72, name: "Subsets II", url: "https://leetcode.com/problems/subsets-ii/", neetcodeUrl: "https://neetcode.io/problems/subsets-ii", difficulty: "Medium", topic: "Backtracking", order: 6 },
+  { id: 73, name: "Word Search", url: "https://leetcode.com/problems/word-search/", neetcodeUrl: "https://neetcode.io/problems/search-for-word", difficulty: "Medium", topic: "Backtracking", order: 7 },
+  { id: 74, name: "Palindrome Partitioning", url: "https://leetcode.com/problems/palindrome-partitioning/", neetcodeUrl: "https://neetcode.io/problems/palindrome-partitioning", difficulty: "Medium", topic: "Backtracking", order: 8 },
+  { id: 75, name: "Letter Combinations of a Phone Number", url: "https://leetcode.com/problems/letter-combinations-of-a-phone-number/", neetcodeUrl: "https://neetcode.io/problems/combinations-of-a-phone-number", difficulty: "Medium", topic: "Backtracking", order: 9 },
+  { id: 76, name: "N Queens", url: "https://leetcode.com/problems/n-queens/", neetcodeUrl: "https://neetcode.io/problems/n-queens", difficulty: "Hard", topic: "Backtracking", order: 10 },
 
   // ===== Tries (3 problems) =====
   { id: 77, name: "Implement Trie Prefix Tree", url: "https://leetcode.com/problems/implement-trie-prefix-tree/", neetcodeUrl: "https://neetcode.io/problems/implement-prefix-tree", difficulty: "Medium", topic: "Tries", order: 1 },
