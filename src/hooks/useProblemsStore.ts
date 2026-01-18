@@ -29,6 +29,7 @@ interface TodaysPlan {
   date: string;
   problems: PlannedProblem[];
   completedIds: number[];
+  bonusProblems: PlannedProblem[]; // Extra problems requested after completing budget
 }
 
 // Get today's date string for tracking daily completions (in EST timezone)
@@ -43,7 +44,8 @@ const loadTodaysPlan = (): TodaysPlan | null => {
   try {
     const plan = JSON.parse(stored) as TodaysPlan;
     if (plan.date === getTodayString()) {
-      return plan;
+      // Ensure bonusProblems exists for backward compatibility
+      return { ...plan, bonusProblems: plan.bonusProblems || [] };
     }
   } catch (e) {
     console.error('Failed to parse today\'s plan:', e);
@@ -791,6 +793,7 @@ export const useProblemsStore = () => {
       date: getTodayString(),
       problems: plannedProblems,
       completedIds: Array.from(completedToday),
+      bonusProblems: [],
     };
     
     // Only set state if not already initialized (to avoid infinite loops)
@@ -806,14 +809,17 @@ export const useProblemsStore = () => {
     const problems = getProblemsWithReview();
     const plan = getOrCreateTodaysPlan(settings);
     
-    // Get problems from the plan, excluding completed ones
+    // Get problems from the plan (including bonus), excluding completed ones
     const planIds = new Set(plan.problems.map(p => p.id));
-    const todaysProblems = problems.filter(p => planIds.has(p.id) && !completedToday.has(p.id));
+    const bonusIds = new Set((plan.bonusProblems || []).map(p => p.id));
+    const allPlannedIds = new Set([...planIds, ...bonusIds]);
+    
+    const todaysProblems = problems.filter(p => allPlannedIds.has(p.id) && !completedToday.has(p.id));
     
     // Sort: use original status from plan, not current status
     return todaysProblems.sort((a, b) => {
-      const planA = plan.problems.find(p => p.id === a.id);
-      const planB = plan.problems.find(p => p.id === b.id);
+      const planA = plan.problems.find(p => p.id === a.id) || (plan.bonusProblems || []).find(p => p.id === a.id);
+      const planB = plan.problems.find(p => p.id === b.id) || (plan.bonusProblems || []).find(p => p.id === b.id);
       const statusA = planA?.status || a.status;
       const statusB = planB?.status || b.status;
       
@@ -833,29 +839,118 @@ export const useProblemsStore = () => {
     return getTodaysProblems(settings);
   }, [getTodaysProblems]);
 
+  // Request one bonus problem after completing daily budget
+  const requestBonusProblem = useCallback((settings: Settings): ProblemWithReview | null => {
+    const plan = getOrCreateTodaysPlan(settings);
+    const problems = getProblemsWithReview();
+    
+    // Get all IDs already in plan or completed
+    const existingIds = new Set([
+      ...plan.problems.map(p => p.id),
+      ...(plan.bonusProblems || []).map(p => p.id),
+      ...Array.from(completedToday)
+    ]);
+    
+    // Priority 1: Due problems not in plan
+    const availableDue = problems
+      .filter(p => p.status === 'due' && !existingIds.has(p.id))
+      .sort((a, b) => {
+        const dateA = new Date(a.reviewData?.nextReview || 0);
+        const dateB = new Date(b.reviewData?.nextReview || 0);
+        return dateA.getTime() - dateB.getTime();
+      });
+    
+    // Priority 2: New problems by curriculum order
+    const availableNew = problems
+      .filter(p => p.status === 'new' && !existingIds.has(p.id))
+      .sort((a, b) => {
+        const topicDiff = getTopicOrder(a.topic) - getTopicOrder(b.topic);
+        if (topicDiff !== 0) return topicDiff;
+        return a.order - b.order;
+      });
+    
+    // Pick the next problem
+    const nextProblem = availableDue[0] || availableNew[0];
+    if (!nextProblem) return null;
+    
+    const effort = calculateProblemEffort(nextProblem.difficulty, nextProblem.reviewData, nextProblem.status, settings);
+    const bonusProblem: PlannedProblem = {
+      id: nextProblem.id,
+      effort,
+      status: nextProblem.status
+    };
+    
+    // Add to bonus problems
+    const updatedPlan: TodaysPlan = {
+      ...plan,
+      bonusProblems: [...(plan.bonusProblems || []), bonusProblem]
+    };
+    
+    setTodaysPlan(updatedPlan);
+    saveTodaysPlan(updatedPlan);
+    
+    return nextProblem;
+  }, [getOrCreateTodaysPlan, getProblemsWithReview, completedToday]);
+
+  // Check if bonus problem can be requested (all planned problems done)
+  const canRequestBonusProblem = useCallback((settings: Settings): boolean => {
+    const plan = getOrCreateTodaysPlan(settings);
+    const problems = getProblemsWithReview();
+    
+    // All original plan problems must be completed
+    const allPlanCompleted = plan.problems.every(p => completedToday.has(p.id));
+    
+    // All bonus problems must be completed
+    const allBonusCompleted = (plan.bonusProblems || []).every(p => completedToday.has(p.id));
+    
+    // Must have done something (avoid showing button on empty plan)
+    const hasCompletedSomething = completedToday.size > 0;
+    
+    // Check if there are more problems available
+    const existingIds = new Set([
+      ...plan.problems.map(p => p.id),
+      ...(plan.bonusProblems || []).map(p => p.id),
+      ...Array.from(completedToday)
+    ]);
+    const hasMoreProblems = problems.some(p => 
+      (p.status === 'due' || p.status === 'new') && !existingIds.has(p.id)
+    );
+    
+    return allPlanCompleted && allBonusCompleted && hasCompletedSomething && hasMoreProblems;
+  }, [getOrCreateTodaysPlan, getProblemsWithReview, completedToday]);
+
   // Get effort stats for today - uses SNAPSHOT effort values from plan
   const getTodaysEffortStats = useCallback((settings: Settings) => {
     const plan = getOrCreateTodaysPlan(settings);
     
-    // Calculate effort using SNAPSHOT values - this is the key fix!
-    const usedEffort = plan.problems
+    // Include bonus problems in calculations
+    const allProblems = [...plan.problems, ...(plan.bonusProblems || [])];
+    
+    // Calculate effort using SNAPSHOT values
+    const usedEffort = allProblems
       .filter(p => completedToday.has(p.id))
       .reduce((sum, p) => sum + p.effort, 0);
     
-    // Remaining effort from problems still to do - use SNAPSHOT effort
-    const remainingProblems = plan.problems.filter(p => !completedToday.has(p.id));
+    // Remaining effort from problems still to do
+    const remainingProblems = allProblems.filter(p => !completedToday.has(p.id));
     const remainingEffort = remainingProblems.reduce((sum, p) => sum + p.effort, 0);
 
-    const totalPlanned = plan.problems.reduce((sum, p) => sum + p.effort, 0);
-    const completedCount = plan.problems.filter(p => completedToday.has(p.id)).length;
+    const totalPlanned = allProblems.reduce((sum, p) => sum + p.effort, 0);
+    const completedCount = allProblems.filter(p => completedToday.has(p.id)).length;
+    
+    // Bonus effort is effort from bonus problems
+    const bonusEffort = (plan.bonusProblems || [])
+      .filter(p => completedToday.has(p.id))
+      .reduce((sum, p) => sum + p.effort, 0);
     
     return { 
       used: usedEffort, 
-      remaining: Math.max(0, settings.dailyEffortBudget - usedEffort),
+      remaining: Math.max(0, settings.dailyEffortBudget - usedEffort + bonusEffort),
       total: totalPlanned,
       budget: settings.dailyEffortBudget,
       completedCount,
-      remainingCount: remainingProblems.length
+      remainingCount: remainingProblems.length,
+      bonusEffort
     };
   }, [getOrCreateTodaysPlan, completedToday]);
 
@@ -944,5 +1039,7 @@ export const useProblemsStore = () => {
     getTodaysEffort,
     resetProgress,
     importData,
+    requestBonusProblem,
+    canRequestBonusProblem,
   };
 };
