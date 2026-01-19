@@ -234,53 +234,10 @@ export const useProblemsStore = () => {
           });
           setReviewDataMap(map);
           
-          // Invalidate today's plan so it regenerates with fresh cloud data
-          // This ensures the plan reflects the correct review statuses
-          const existingPlan = loadTodaysPlan();
-          if (existingPlan && Object.keys(map).length > 0) {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            
-            // Get all due problems from cloud data
-            const dueProblemsFromCloud = neetcode150Problems.filter(p => {
-              const reviewData = map[p.id];
-              if (!reviewData || !reviewData.nextReview) return false;
-              const nextReviewDate = new Date(reviewData.nextReview);
-              return nextReviewDate <= today && !reviewData.retired;
-            });
-            
-            // Check if plan has stale data:
-            // 1. Problems marked as 'new' that actually have review data
-            // 2. Due problems from cloud that aren't in the plan
-            // 3. Problems in plan marked as 'due' that aren't actually due
-            const plannedIds = new Set(existingPlan.problems.map(p => p.id));
-            
-            const hasNewMarkedAsReviewed = existingPlan.problems.some(plannedProblem => {
-              const reviewData = map[plannedProblem.id];
-              return plannedProblem.status === 'new' && reviewData && reviewData.reviewCount > 0;
-            });
-            
-            const hasMissingDueProblems = dueProblemsFromCloud.some(p => !plannedIds.has(p.id));
-            
-            const hasWrongStatus = existingPlan.problems.some(plannedProblem => {
-              const reviewData = map[plannedProblem.id];
-              if (!reviewData || !reviewData.nextReview) {
-                // Plan says 'due' but no review data means it should be 'new'
-                return plannedProblem.status === 'due';
-              }
-              const nextReviewDate = new Date(reviewData.nextReview);
-              const isDue = nextReviewDate <= today && !reviewData.retired;
-              // Plan says 'due' but it's not actually due (e.g., upcoming)
-              return plannedProblem.status === 'due' && !isDue;
-            });
-            
-            if (hasNewMarkedAsReviewed || hasMissingDueProblems || hasWrongStatus) {
-              // Clear the stale plan so it regenerates
-              localStorage.removeItem(TODAYS_PLAN_KEY);
-              setTodaysPlan(null);
-              planInitialized.current = false;
-            }
-          }
+          // IMPORTANT: Do NOT invalidate the plan on cloud data load.
+          // The plan is already saved in localStorage with completedIds.
+          // Invalidating it causes the plan to regenerate and lose track of completed effort.
+          // The plan should only change at the start of a new day (via date check in loadTodaysPlan).
         }
       } else {
         hasMigrated.current = false;
