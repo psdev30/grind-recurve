@@ -83,10 +83,10 @@ const calculateNextInterval = (
   previousInterval: number,
   easeFactor: number
 ): number => {
-  // If quality is below 3 (our score 1-2), give a few days to digest
-  // Not 1 day - that leads to memorization, not understanding
+  // If quality is below 3 (our score 1-2), give a week to digest
+  // Short intervals lead to memorization, not understanding
   if (quality < 3) {
-    return 3; // Reset but with breathing room
+    return 7; // Reset but with breathing room
   }
   
   // Score-based multiplier to prevent memorization trap
