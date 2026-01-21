@@ -126,7 +126,8 @@ export const calculateNextReview = (
   score: number, 
   reviewCount: number,
   previousInterval: number = 1,
-  currentEaseFactor: number = DEFAULT_EASE_FACTOR
+  currentEaseFactor: number = DEFAULT_EASE_FACTOR,
+  intervalMultiplier: number = 1.0
 ): { nextDate: Date; newEaseFactor: number; newInterval: number } => {
   
   // Calculate new ease factor
@@ -136,12 +137,19 @@ export const calculateNextReview = (
   const effectiveRepetitions = score < 3 ? 1 : reviewCount;
   
   // Calculate new interval
-  const newInterval = calculateNextInterval(
+  let newInterval = calculateNextInterval(
     score,
     effectiveRepetitions,
     previousInterval,
     newEaseFactor
   );
+  
+  // Apply the user's interval multiplier preference
+  // This allows users to customize how spaced out their reviews are
+  newInterval = Math.round(newInterval * intervalMultiplier);
+  
+  // Ensure minimum of 1 day
+  newInterval = Math.max(1, newInterval);
   
   // Calculate next review date
   const nextDate = new Date();

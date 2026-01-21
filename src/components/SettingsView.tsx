@@ -2,7 +2,7 @@ import { Settings, useSettings } from '@/hooks/useSettings';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
-import { RotateCcw, Zap, Info } from 'lucide-react';
+import { RotateCcw, Zap, Info, Calendar } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface SettingsViewProps {
@@ -119,6 +119,50 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
             <span className="text-muted-foreground">None (0)</span>
             <span className="font-mono font-bold text-foreground">{settings.minNewProblemsPerDay} problem{settings.minNewProblemsPerDay !== 1 ? 's' : ''}</span>
             <span className="text-muted-foreground">Many (5)</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Interval Multiplier */}
+      <div className="bg-card rounded-xl border border-border p-6 space-y-4">
+        <div className="flex items-center gap-2">
+          <Calendar className="w-5 h-5 text-primary" />
+          <h3 className="font-mono font-semibold">Review Interval Spacing</h3>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Multiply all review intervals by this factor. Higher values = longer gaps between reviews, 
+          helping prevent memorization and testing true pattern understanding.
+        </p>
+        <div className="space-y-3">
+          <Slider
+            value={[settings.intervalMultiplier]}
+            onValueChange={([value]) => onUpdate({ intervalMultiplier: value })}
+            min={0.5}
+            max={3}
+            step={0.25}
+            className="w-full"
+          />
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">Frequent (0.5x)</span>
+            <span className="font-mono font-bold text-foreground">{settings.intervalMultiplier}x</span>
+            <span className="text-muted-foreground">Sparse (3x)</span>
+          </div>
+        </div>
+        <div className="p-3 bg-secondary/50 rounded-lg text-sm text-muted-foreground">
+          <p className="font-medium text-foreground mb-2">Example intervals at {settings.intervalMultiplier}x:</p>
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <p className="text-xs">Score 3 (1st)</p>
+              <p className="font-mono text-foreground">{Math.round(7 * settings.intervalMultiplier)} days</p>
+            </div>
+            <div>
+              <p className="text-xs">Score 4 (1st)</p>
+              <p className="font-mono text-foreground">{Math.round(14 * settings.intervalMultiplier)} days</p>
+            </div>
+            <div>
+              <p className="text-xs">Score 5 (1st)</p>
+              <p className="font-mono text-foreground">{Math.round(28 * settings.intervalMultiplier)} days</p>
+            </div>
           </div>
         </div>
       </div>
