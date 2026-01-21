@@ -271,7 +271,8 @@ export const useProblemsStore = () => {
     notes?: string,
     timeComplexity?: string,
     spaceComplexity?: string,
-    codeSolution?: string
+    codeSolution?: string,
+    intervalMultiplier: number = 1.0
   ) => {
     const problem = neetcode150Problems.find(p => p.id === problemId);
     if (!problem) return;
@@ -304,7 +305,8 @@ export const useProblemsStore = () => {
       validatedData.score, 
       reviewCount,
       previousInterval,
-      currentEaseFactor
+      currentEaseFactor,
+      intervalMultiplier
     );
     const totalTimeSpent = (existing?.totalTimeSpent || 0) + validatedData.timeSpentSeconds;
 

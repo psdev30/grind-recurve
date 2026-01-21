@@ -9,6 +9,7 @@ export interface Settings {
   newProblemMultiplier: number;
   lowScoreMultiplier: number;
   minNewProblemsPerDay: number; // Guarantee at least this many new problems daily
+  intervalMultiplier: number; // Multiplier for all spaced repetition intervals (1.0 = default, 2.0 = double spacing)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   newProblemMultiplier: 1.5,
   lowScoreMultiplier: 1.3,
   minNewProblemsPerDay: 1, // Always introduce at least 1 new problem per day
+  intervalMultiplier: 1.0, // Default: no extra spacing
 };
 
 const SETTINGS_KEY = 'grind75-settings';
@@ -59,6 +61,7 @@ export const useSettings = () => {
             newProblemMultiplier: Number(data.new_problem_multiplier) ?? DEFAULT_SETTINGS.newProblemMultiplier,
             lowScoreMultiplier: Number(data.low_score_multiplier) ?? DEFAULT_SETTINGS.lowScoreMultiplier,
             minNewProblemsPerDay: DEFAULT_SETTINGS.minNewProblemsPerDay, // Not stored in DB yet
+            intervalMultiplier: Number((data as any).interval_multiplier) ?? DEFAULT_SETTINGS.intervalMultiplier,
           });
         }
       }
@@ -89,7 +92,8 @@ export const useSettings = () => {
           max_medium_per_day: newSettings.maxMediumPerDay,
           new_problem_multiplier: newSettings.newProblemMultiplier,
           low_score_multiplier: newSettings.lowScoreMultiplier,
-        }, {
+          interval_multiplier: newSettings.intervalMultiplier,
+        } as any, {
           onConflict: 'user_id',
         });
 

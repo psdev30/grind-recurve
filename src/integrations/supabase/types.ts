@@ -73,6 +73,7 @@ export type Database = {
           created_at: string
           daily_effort_budget: number | null
           id: string
+          interval_multiplier: number | null
           low_score_multiplier: number | null
           max_hard_per_day: number | null
           max_medium_per_day: number | null
@@ -84,6 +85,7 @@ export type Database = {
           created_at?: string
           daily_effort_budget?: number | null
           id?: string
+          interval_multiplier?: number | null
           low_score_multiplier?: number | null
           max_hard_per_day?: number | null
           max_medium_per_day?: number | null
@@ -95,6 +97,7 @@ export type Database = {
           created_at?: string
           daily_effort_budget?: number | null
           id?: string
+          interval_multiplier?: number | null
           low_score_multiplier?: number | null
           max_hard_per_day?: number | null
           max_medium_per_day?: number | null
