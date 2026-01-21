@@ -68,9 +68,14 @@ const calculateNewEaseFactor = (currentEF: number, quality: number): number => {
  * Key insight: Once you "get" a problem (score 3+), you don't need frequent reviews.
  * The goal is pattern recognition, not memorization of specific solutions.
  * 
- * - Score 1-2: reset to 1 day (didn't understand)
- * - Score 3: understood with effort → moderate intervals
- * - Score 4-5: understood well → long intervals to avoid memorization trap
+ * ANTI-MEMORIZATION DESIGN (2x intervals):
+ * - Long intervals prevent recalling the specific solution
+ * - Forces you to re-derive from pattern understanding
+ * - If you can solve it after 2 months, you truly understand it
+ * 
+ * - Score 1-2: reset to 3 days (didn't understand, but give time to digest)
+ * - Score 3: understood with effort → moderate-long intervals
+ * - Score 4-5: understood well → very long intervals to avoid memorization trap
  */
 const calculateNextInterval = (
   quality: number,
@@ -78,29 +83,31 @@ const calculateNextInterval = (
   previousInterval: number,
   easeFactor: number
 ): number => {
-  // If quality is below 3 (our score 1-2), reset the card
+  // If quality is below 3 (our score 1-2), give a few days to digest
+  // Not 1 day - that leads to memorization, not understanding
   if (quality < 3) {
-    return 1; // Start over
+    return 3; // Reset but with breathing room
   }
   
   // Score-based multiplier to prevent memorization trap
   // Higher scores = you understood it, don't need to see it often
-  const scoreMultiplier = quality >= 5 ? 2.0 : quality >= 4 ? 1.5 : 1.0;
+  const scoreMultiplier = quality >= 5 ? 2.5 : quality >= 4 ? 2.0 : 1.5;
   
   // For successful reviews (quality >= 3)
+  // 2x base intervals to force pattern recall, not solution recall
   if (repetitions <= 1) {
     // First successful review: base on how well you did
-    // Score 3: 3 days, Score 4: 7 days, Score 5: 14 days
-    const baseInterval = quality >= 5 ? 14 : quality >= 4 ? 7 : 3;
+    // Score 3: 7 days, Score 4: 14 days, Score 5: 28 days
+    const baseInterval = quality >= 5 ? 28 : quality >= 4 ? 14 : 7;
     return baseInterval;
   } else if (repetitions === 2) {
-    // Second successful review: longer intervals
-    // Score 3: 14 days, Score 4: 21 days, Score 5: 30 days
-    const baseInterval = quality >= 5 ? 30 : quality >= 4 ? 21 : 14;
+    // Second successful review: much longer intervals
+    // Score 3: 28 days, Score 4: 45 days, Score 5: 60 days
+    const baseInterval = quality >= 5 ? 60 : quality >= 4 ? 45 : 28;
     return baseInterval;
   } else {
     // Subsequent reviews: multiply by ease factor AND score multiplier
-    // This ensures high-scoring problems space out quickly
+    // This ensures high-scoring problems space out very quickly
     return Math.round(previousInterval * easeFactor * scoreMultiplier);
   }
 };
