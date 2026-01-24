@@ -43,9 +43,16 @@ const loadTodaysPlan = (): TodaysPlan | null => {
   if (!stored) return null;
   try {
     const plan = JSON.parse(stored) as TodaysPlan;
-    if (plan.date === getTodayString()) {
+    const today = getTodayString();
+    
+    // Only return plan if it's from today
+    if (plan.date === today) {
       // Ensure bonusProblems exists for backward compatibility
       return { ...plan, bonusProblems: plan.bonusProblems || [] };
+    } else {
+      // Plan is from a different day - clear it
+      console.log('[Plan] Clearing stale plan from', plan.date, 'today is', today);
+      localStorage.removeItem(TODAYS_PLAN_KEY);
     }
   } catch (e) {
     console.error('Failed to parse today\'s plan:', e);
@@ -732,9 +739,21 @@ export const useProblemsStore = () => {
 
   // Initialize or get today's plan - generates once per day, then uses snapshot
   const getOrCreateTodaysPlan = useCallback((settings: Settings): TodaysPlan => {
-    // If we have a valid plan for today, return it
+    // If we have a valid plan for today (loaded from localStorage), return it
     if (todaysPlan && todaysPlan.date === getTodayString()) {
       return todaysPlan;
+    }
+    
+    // IMPORTANT: Don't generate a new plan if we're still loading data
+    // This prevents creating a stale plan before cloud data loads
+    if (loading) {
+      // Return empty plan placeholder while loading
+      return {
+        date: getTodayString(),
+        problems: [],
+        completedIds: Array.from(completedToday),
+        bonusProblems: [],
+      };
     }
     
     // Calculate effort already spent today (from completedToday problems)
@@ -762,7 +781,7 @@ export const useProblemsStore = () => {
     }
     
     return newPlan;
-  }, [todaysPlan, generateTodaysPlan, completedToday, getProblemsWithReview]);
+  }, [todaysPlan, generateTodaysPlan, completedToday, getProblemsWithReview, loading]);
 
   const getTodaysProblems = useCallback((settings: Settings): ProblemWithReview[] => {
     const problems = getProblemsWithReview();
@@ -882,33 +901,39 @@ export const useProblemsStore = () => {
   const getTodaysEffortStats = useCallback((settings: Settings) => {
     const plan = getOrCreateTodaysPlan(settings);
     
-    // Include bonus problems in calculations
-    const allProblems = [...plan.problems, ...(plan.bonusProblems || [])];
+    // Original plan problems (not bonus)
+    const originalProblems = plan.problems;
+    const bonusProblems = plan.bonusProblems || [];
+    const allProblems = [...originalProblems, ...bonusProblems];
     
-    // Calculate effort using SNAPSHOT values
-    const usedEffort = allProblems
+    // Calculate effort from ORIGINAL plan only (not bonus) for budget tracking
+    const originalUsedEffort = originalProblems
       .filter(p => completedToday.has(p.id))
       .reduce((sum, p) => sum + p.effort, 0);
     
-    // Remaining effort from problems still to do
-    const remainingProblems = allProblems.filter(p => !completedToday.has(p.id));
-    const remainingEffort = remainingProblems.reduce((sum, p) => sum + p.effort, 0);
+    // Remaining effort from ORIGINAL problems still to do
+    const originalRemaining = originalProblems
+      .filter(p => !completedToday.has(p.id))
+      .reduce((sum, p) => sum + p.effort, 0);
 
-    const totalPlanned = allProblems.reduce((sum, p) => sum + p.effort, 0);
     const completedCount = allProblems.filter(p => completedToday.has(p.id)).length;
+    const remainingCount = allProblems.filter(p => !completedToday.has(p.id)).length;
     
-    // Bonus effort is effort from bonus problems
-    const bonusEffort = (plan.bonusProblems || [])
+    // Bonus effort is effort from completed bonus problems (for display purposes)
+    const bonusEffort = bonusProblems
       .filter(p => completedToday.has(p.id))
       .reduce((sum, p) => sum + p.effort, 0);
+    
+    // Total planned from original plan
+    const totalPlanned = originalProblems.reduce((sum, p) => sum + p.effort, 0);
     
     return { 
-      used: usedEffort, 
-      remaining: Math.max(0, settings.dailyEffortBudget - usedEffort + bonusEffort),
+      used: originalUsedEffort, 
+      remaining: originalRemaining,
       total: totalPlanned,
       budget: settings.dailyEffortBudget,
       completedCount,
-      remainingCount: remainingProblems.length,
+      remainingCount,
       bonusEffort
     };
   }, [getOrCreateTodaysPlan, completedToday]);
