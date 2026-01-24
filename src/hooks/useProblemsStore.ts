@@ -801,8 +801,23 @@ export const useProblemsStore = () => {
       const statusA = planA?.status || a.status;
       const statusB = planB?.status || b.status;
       
+      // Due problems always come first
       if (statusA === 'due' && statusB !== 'due') return -1;
       if (statusA !== 'due' && statusB === 'due') return 1;
+      
+      // Within due problems, sort by urgency (oldest/most overdue first)
+      if (statusA === 'due' && statusB === 'due') {
+        const dateA = new Date(a.reviewData?.nextReview || 0);
+        const dateB = new Date(b.reviewData?.nextReview || 0);
+        const dateDiff = dateA.getTime() - dateB.getTime();
+        if (dateDiff !== 0) return dateDiff;
+        // If same date, lower score = higher priority
+        const scoreA = a.reviewData?.score || 3;
+        const scoreB = b.reviewData?.score || 3;
+        return scoreA - scoreB;
+      }
+      
+      // Within new problems, sort by curriculum order
       if (statusA === 'new' && statusB === 'new') {
         const topicDiff = getTopicOrder(a.topic) - getTopicOrder(b.topic);
         if (topicDiff !== 0) return topicDiff;
