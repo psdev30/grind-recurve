@@ -792,7 +792,23 @@ export const useProblemsStore = () => {
     const bonusIds = new Set((plan.bonusProblems || []).map(p => p.id));
     const allPlannedIds = new Set([...planIds, ...bonusIds]);
     
-    const todaysProblems = problems.filter(p => allPlannedIds.has(p.id) && !completedToday.has(p.id));
+    const now = new Date();
+    
+    // Filter: must be in plan, not completed today, and ACTUALLY still due/new
+    // This handles cases where a problem was reviewed (plan says "due") but is now scheduled for future
+    const todaysProblems = problems.filter(p => {
+      if (!allPlannedIds.has(p.id)) return false;
+      if (completedToday.has(p.id)) return false;
+      
+      // Check if the problem is actually still due or new (not scheduled for future)
+      const status = getReviewStatus(p.reviewData);
+      if (status === 'upcoming' || status === 'mastered' || status === 'retired') {
+        // Problem has been reviewed since plan was created - skip it
+        return false;
+      }
+      
+      return true;
+    });
     
     // Sort: use original status from plan, not current status
     return todaysProblems.sort((a, b) => {
