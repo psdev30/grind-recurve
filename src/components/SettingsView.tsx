@@ -2,16 +2,28 @@ import { Settings, useSettings } from '@/hooks/useSettings';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
-import { RotateCcw, Zap, Info, Calendar } from 'lucide-react';
+import { RotateCcw, Zap, Info, Calendar, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 interface SettingsViewProps {
   settings: Settings;
   onUpdate: (updates: Partial<Settings>) => void;
   onReset: () => void;
+  onApplyIntervalMultiplier?: (multiplier: number) => void;
 }
 
-export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps) => {
+export const SettingsView = ({ settings, onUpdate, onReset, onApplyIntervalMultiplier }: SettingsViewProps) => {
   const handleReset = () => {
     onReset();
     toast.success('Settings reset to defaults');
@@ -165,6 +177,44 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
             </div>
           </div>
         </div>
+        
+        {/* Apply to existing problems */}
+        {onApplyIntervalMultiplier && settings.intervalMultiplier !== 1.0 && (
+          <div className="pt-2 border-t border-border/50">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-primary hover:text-primary hover:border-primary"
+                >
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                  Apply {settings.intervalMultiplier}x to Existing Problems
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Apply interval multiplier to existing problems?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will reschedule all your existing problems by multiplying their current intervals by {settings.intervalMultiplier}x. 
+                    Your daily plan will be regenerated. This cannot be undone easily.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => onApplyIntervalMultiplier(settings.intervalMultiplier)}
+                  >
+                    Apply {settings.intervalMultiplier}x
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <p className="text-xs text-muted-foreground mt-2">
+              Use this to apply your current spacing preference to problems you've already reviewed.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Difficulty Limits */}

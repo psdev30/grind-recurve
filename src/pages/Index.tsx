@@ -32,6 +32,7 @@ const Index = () => {
     importData,
     requestBonusProblem,
     canRequestBonusProblem,
+    applyIntervalMultiplierToExisting,
   } = useProblemsStore();
 
   const handleReview = (
@@ -224,6 +225,7 @@ const Index = () => {
             settings={settings}
             onUpdate={updateSettings}
             onReset={resetSettings}
+            onApplyIntervalMultiplier={applyIntervalMultiplierToExisting}
           />
         )}
           </>

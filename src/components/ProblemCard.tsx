@@ -7,6 +7,7 @@ import { ScoreSelector } from './ScoreSelector';
 import { ProblemTimer } from './ProblemTimer';
 import { EffortBadge } from './EffortBadge';
 import { CodeEditor } from './CodeEditor';
+import { MultilineCodeText } from './InlineCodeText';
 import { getDaysUntilReview, formatTime, EFFORT_POINTS, calculateProblemEffort, NoteEntry } from '@/lib/spacedRepetition';
 import { getNeetCodeUrl, getNeetCodeVideoUrl } from '@/lib/neetcodeUrls';
 import { cn } from '@/lib/utils';
@@ -425,9 +426,13 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
                                 {entry.spaceComplexity && <span>Space: {entry.spaceComplexity}</span>}
                               </div>
                             )}
-                            <pre className="whitespace-pre-wrap font-mono text-sm bg-secondary p-3 rounded">
-                              {entry.notes || 'No notes for this attempt.'}
-                            </pre>
+                            <div className="whitespace-pre-wrap font-mono text-sm bg-secondary p-3 rounded">
+                              {entry.notes ? (
+                                <MultilineCodeText text={entry.notes} />
+                              ) : (
+                                <span className="text-muted-foreground italic">No notes for this attempt.</span>
+                              )}
+                            </div>
                           </div>
                         </AccordionContent>
                       </AccordionItem>

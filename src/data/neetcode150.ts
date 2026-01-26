@@ -220,19 +220,22 @@ export const neetcode150Problems: Problem[] = [
 ];
 
 // All topics in curriculum order
+// Prioritizes harder concepts (Trees, Heaps, Backtracking, Graphs) before simpler ones
 export const allTopics: Topic[] = [
   'Arrays & Hashing',
   'Two Pointers',
   'Sliding Window',
-  'Stack',
-  'Binary Search',
-  'Linked List',
+  // Harder concepts moved up
   'Trees',
   'Heap / Priority Queue',
   'Backtracking',
-  'Tries',
   'Graphs',
   'Advanced Graphs',
+  // Simpler concepts moved down
+  'Stack',
+  'Binary Search',
+  'Linked List',
+  'Tries',
   '1-D Dynamic Programming',
   '2-D Dynamic Programming',
   'Greedy',

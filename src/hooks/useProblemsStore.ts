@@ -1036,6 +1036,86 @@ export const useProblemsStore = () => {
     setReviewDataMap(data);
   }, []);
 
+  // Apply interval multiplier to all existing problems' next review dates
+  const applyIntervalMultiplierToExisting = useCallback(async (multiplier: number) => {
+    if (multiplier === 1.0) {
+      toast.info('Interval multiplier is already 1x');
+      return;
+    }
+
+    const updatedMap: Record<number, ReviewData> = {};
+    let updateCount = 0;
+
+    // Calculate new next_review dates for all problems with existing reviews
+    Object.entries(reviewDataMap).forEach(([problemIdStr, reviewData]) => {
+      const problemId = parseInt(problemIdStr);
+      if (!reviewData.lastReviewed || !reviewData.nextReview) return;
+
+      const lastReviewDate = new Date(reviewData.lastReviewed);
+      const currentNextReview = new Date(reviewData.nextReview);
+      
+      // Calculate current interval in days
+      const currentIntervalMs = currentNextReview.getTime() - lastReviewDate.getTime();
+      const currentIntervalDays = currentIntervalMs / (1000 * 60 * 60 * 24);
+      
+      // Apply multiplier to get new interval
+      const newIntervalDays = Math.max(1, Math.round(currentIntervalDays * multiplier));
+      
+      // Calculate new next review date from last review
+      const newNextReview = new Date(lastReviewDate);
+      newNextReview.setDate(newNextReview.getDate() + newIntervalDays);
+      newNextReview.setHours(0, 0, 0, 0);
+
+      updatedMap[problemId] = {
+        ...reviewData,
+        nextReview: newNextReview.toISOString(),
+        interval: newIntervalDays,
+      };
+      updateCount++;
+    });
+
+    if (updateCount === 0) {
+      toast.info('No existing problems to update');
+      return;
+    }
+
+    // Update local state
+    setReviewDataMap(prev => ({
+      ...prev,
+      ...updatedMap,
+    }));
+
+    // Clear today's plan since intervals changed
+    setTodaysPlan(null);
+    localStorage.removeItem(TODAYS_PLAN_KEY);
+    planInitialized.current = false;
+
+    // Update database if authenticated
+    if (user) {
+      const updatePromises = Object.entries(updatedMap).map(async ([problemIdStr, reviewData]) => {
+        const problemId = parseInt(problemIdStr);
+        const problem = neetcode150Problems.find(p => p.id === problemId);
+        if (!problem) return;
+
+        return supabase
+          .from('problem_progress')
+          .update({ next_review: reviewData.nextReview })
+          .eq('user_id', user.id)
+          .eq('problem_name', problem.name);
+      });
+
+      try {
+        await Promise.all(updatePromises);
+        toast.success(`Applied ${multiplier}x interval to ${updateCount} problems`);
+      } catch (error) {
+        console.error('Error updating intervals:', error);
+        toast.error('Failed to update some problems in cloud');
+      }
+    } else {
+      toast.success(`Applied ${multiplier}x interval to ${updateCount} problems`);
+    }
+  }, [reviewDataMap, user]);
+
   return {
     reviewDataMap,
     loading,
@@ -1056,5 +1136,6 @@ export const useProblemsStore = () => {
     importData,
     requestBonusProblem,
     canRequestBonusProblem,
+    applyIntervalMultiplierToExisting,
   };
 };
