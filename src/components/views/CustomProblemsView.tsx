@@ -57,7 +57,7 @@ export const CustomProblemsView = ({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-mono font-semibold">Ad Hoc Problems</h2>
+          <h2 className="text-xl font-mono font-semibold">Add Problem</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Track any LeetCode problem or company-specific question outside of NeetCode 150.
           </p>
@@ -134,7 +134,7 @@ export const CustomProblemsView = ({
       {problems.length === 0 ? (
         <div className="text-center py-16 bg-card rounded-xl border border-border">
           <PlusCircle className="w-12 h-12 mx-auto text-muted-foreground/40 mb-4" />
-          <h3 className="text-lg font-medium mb-2">No ad hoc problems yet</h3>
+          <h3 className="text-lg font-medium mb-2">No problems added yet</h3>
           <p className="text-muted-foreground text-sm mb-6">
             Add any LeetCode problem or company-specific question to track it with spaced repetition.
           </p>
