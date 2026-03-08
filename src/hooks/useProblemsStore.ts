@@ -123,6 +123,7 @@ export const useProblemsStore = () => {
       timeComplexity?: string,
       spaceComplexity?: string,
       codeSolution?: string,
+      scratchNotes?: string,
     ) => {
       if (!user) return;
       const problem = neetcode150Problems.find(p => p.id === problemId);
@@ -167,6 +168,7 @@ export const useProblemsStore = () => {
         timeSpent: v.timeSpentSeconds,
         timeComplexity: v.timeComplexity || '',
         spaceComplexity: v.spaceComplexity || '',
+        ...(scratchNotes ? { scratchNotes } : {}),
       };
       const notesHistory = [newNoteEntry, ...(existing?.notesHistory || [])].slice(0, 50);
 

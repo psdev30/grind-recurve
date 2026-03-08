@@ -30,7 +30,7 @@ import {
 
 interface ProblemCardProps {
   problem: ProblemWithReview;
-  onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string, codeSolution?: string) => void;
+  onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string, codeSolution?: string, scratchNotes?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
   onSkip?: (problemId: number) => void;
   onRetire?: (problemId: number) => void;
@@ -67,6 +67,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [selectedScore, setSelectedScore] = useState<number | undefined>();
   const [notes, setNotes] = useState('');
+  const [scratchNotes, setScratchNotes] = useState('');
   const [timeComplexity, setTimeComplexity] = useState(problem.reviewData?.timeComplexity || '');
   const [spaceComplexity, setSpaceComplexity] = useState(problem.reviewData?.spaceComplexity || '');
   const [codeSolution, setCodeSolution] = useState(problem.reviewData?.codeSolution || '');
@@ -78,16 +79,19 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
 
   const [timerKey, setTimerKey] = useState(0);
   const [notesKey, setNotesKey] = useState(0);
+  const [scratchNotesKey, setScratchNotesKey] = useState(0);
 
   const handleSubmitReview = () => {
     if (selectedScore) {
       const finalCodeSolution = codeSolution || problem.reviewData?.codeSolution;
-      onReview(problem.id, selectedScore, timeSpent, notes, timeComplexity, spaceComplexity, finalCodeSolution);
+      onReview(problem.id, selectedScore, timeSpent, notes, timeComplexity, spaceComplexity, finalCodeSolution, scratchNotes || undefined);
       setSelectedScore(undefined);
       setTimeSpent(0);
       setNotes('');
+      setScratchNotes('');
       setTimerKey(prev => prev + 1);
       setNotesKey(prev => prev + 1);
+      setScratchNotesKey(prev => prev + 1);
     }
   };
 
@@ -181,7 +185,19 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
                 </div>
                 <ProblemTimer key={timerKey} onTimeUpdate={handleTimeUpdate} />
               </div>
-              
+
+              {/* Scratch Notes */}
+              <div>
+                <label className="text-sm text-muted-foreground mb-1 block">Scratch Notes</label>
+                <p className="text-xs text-muted-foreground mb-2">Jot down ideas, edge cases, or working thoughts while you solve — saved with each attempt.</p>
+                <NotesEditor
+                  key={scratchNotesKey}
+                  value={scratchNotes}
+                  onChange={setScratchNotes}
+                  placeholder="Work through your approach here — pseudocode, edge cases, constraints..."
+                />
+              </div>
+
               {/* Review History */}
               {problem.reviewData && (
                 <div className="bg-secondary/50 rounded-lg p-3">
@@ -412,12 +428,23 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
                                 {entry.spaceComplexity && <span>Space: {entry.spaceComplexity}</span>}
                               </div>
                             )}
-                            <div className="bg-secondary p-3 rounded">
-                              {entry.notes ? (
-                                <NotesDisplay html={entry.notes} />
-                              ) : (
-                                <span className="text-sm text-muted-foreground italic">No notes for this attempt.</span>
-                              )}
+                            {entry.scratchNotes && (
+                              <div>
+                                <p className="text-xs text-muted-foreground mb-1 font-medium">Scratch Notes</p>
+                                <div className="bg-secondary/60 border border-border/50 p-3 rounded">
+                                  <NotesDisplay html={entry.scratchNotes} />
+                                </div>
+                              </div>
+                            )}
+                            <div>
+                              {entry.scratchNotes && <p className="text-xs text-muted-foreground mb-1 font-medium">Attempt Notes</p>}
+                              <div className="bg-secondary p-3 rounded">
+                                {entry.notes ? (
+                                  <NotesDisplay html={entry.notes} />
+                                ) : (
+                                  <span className="text-sm text-muted-foreground italic">No notes for this attempt.</span>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </AccordionContent>

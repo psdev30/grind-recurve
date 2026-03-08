@@ -22,6 +22,7 @@ export interface NoteEntry {
   timeSpent: number;
   timeComplexity: string;
   spaceComplexity: string;
+  scratchNotes?: string;
 }
 
 export interface ReviewData {

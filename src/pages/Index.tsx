@@ -44,8 +44,9 @@ const Index = () => {
     timeComplexity?: string,
     spaceComplexity?: string,
     codeSolution?: string,
+    scratchNotes?: string,
   ) => {
-    updateReview(problemId, score, timeSpentSeconds, notes, timeComplexity, spaceComplexity, codeSolution);
+    updateReview(problemId, score, timeSpentSeconds, notes, timeComplexity, spaceComplexity, codeSolution, scratchNotes);
     toast.success('Review saved!', { description: `Score: ${score}/5. Next review scheduled.` });
   };
 
