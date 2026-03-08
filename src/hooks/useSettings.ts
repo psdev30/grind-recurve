@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxReviewsPerDay: 5,
 };
 
-const SETTINGS_KEY = 'grind75-settings';
+const SETTINGS_KEY = 'neetcode150-settings';
 
 export const useSettings = () => {
   const { user } = useAuth();

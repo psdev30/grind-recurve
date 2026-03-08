@@ -318,7 +318,7 @@ export const useProblemsStore = () => {
               user_id: user.id,
               problem_name: problem.name,
               score: v.score,
-              time_spent: v.timeSpentSeconds,
+              time_spent: totalTimeSpent,
               notes: v.notes || '',
               last_reviewed: new Date().toISOString(),
               next_review: nextDate.toISOString(),
