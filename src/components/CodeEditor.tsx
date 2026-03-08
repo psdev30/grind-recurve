@@ -1,5 +1,8 @@
-import { cn } from '@/lib/utils';
-import { Textarea } from '@/components/ui/textarea';
+import CodeMirror from '@uiw/react-codemirror';
+import { python } from '@codemirror/lang-python';
+import { vscodeDark, vscodeLight } from '@uiw/codemirror-theme-vscode';
+import { EditorView } from '@codemirror/view';
+import { useEffect, useState } from 'react';
 
 interface CodeEditorProps {
   value: string;
@@ -9,22 +12,42 @@ interface CodeEditorProps {
   readOnly?: boolean;
 }
 
-export const CodeEditor = ({ value, onChange, placeholder, className, readOnly }: CodeEditorProps) => {
+const getTheme = () => {
+  const cls = document.documentElement.classList;
+  return cls.contains('light') ? 'light' : 'dark';
+};
+
+export const CodeEditor = ({ value, onChange, placeholder, readOnly }: CodeEditorProps) => {
+  const [colorScheme, setColorScheme] = useState<'light' | 'dark'>(getTheme);
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => setColorScheme(getTheme()));
+    observer.observe(document.documentElement, { attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <Textarea
+    <CodeMirror
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
+      onChange={onChange}
+      extensions={[
+        python(),
+        EditorView.lineWrapping,
+        ...(placeholder
+          ? [EditorView.theme({ '.cm-content:empty::before': { content: `"${placeholder}"`, color: 'var(--muted-foreground)', pointerEvents: 'none' } })]
+          : []),
+      ]}
+      theme={colorScheme === 'light' ? vscodeLight : vscodeDark}
       readOnly={readOnly}
-      className={cn(
-        'font-mono text-sm bg-secondary border-0 resize-none min-h-[200px]',
-        'whitespace-pre overflow-x-auto',
-        className
-      )}
-      style={{ 
+      basicSetup={{
+        lineNumbers: true,
+        foldGutter: true,
+        highlightActiveLine: true,
+        autocompletion: true,
+        indentOnInput: true,
         tabSize: 4,
-        fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
       }}
+      style={{ fontSize: '13px', borderRadius: '0.5rem', overflow: 'hidden' }}
     />
   );
 };
