@@ -1,4 +1,4 @@
-import { Difficulty } from '@/data/grind75';
+import { Difficulty } from '@/data/neetcode150';
 import { cn } from '@/lib/utils';
 
 interface DifficultyBadgeProps {

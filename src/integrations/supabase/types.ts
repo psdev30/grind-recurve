@@ -18,12 +18,16 @@ export type Database = {
         Row: {
           code_solution: string | null
           created_at: string
+          ease_factor: number | null
           id: string
+          interval_days: number | null
+          success_count: number | null
           last_reviewed: string | null
           next_review: string | null
           notes: string | null
           notes_history: Json | null
           problem_name: string
+          retired: boolean | null
           review_count: number | null
           score: number | null
           space_complexity: string | null
@@ -35,12 +39,16 @@ export type Database = {
         Insert: {
           code_solution?: string | null
           created_at?: string
+          ease_factor?: number | null
           id?: string
+          interval_days?: number | null
+          success_count?: number | null
           last_reviewed?: string | null
           next_review?: string | null
           notes?: string | null
           notes_history?: Json | null
           problem_name: string
+          retired?: boolean | null
           review_count?: number | null
           score?: number | null
           space_complexity?: string | null
@@ -52,12 +60,16 @@ export type Database = {
         Update: {
           code_solution?: string | null
           created_at?: string
+          ease_factor?: number | null
           id?: string
+          interval_days?: number | null
+          success_count?: number | null
           last_reviewed?: string | null
           next_review?: string | null
           notes?: string | null
           notes_history?: Json | null
           problem_name?: string
+          retired?: boolean | null
           review_count?: number | null
           score?: number | null
           space_complexity?: string | null
@@ -71,37 +83,25 @@ export type Database = {
       user_settings: {
         Row: {
           created_at: string
-          daily_effort_budget: number | null
+          daily_new_problems: number | null
           id: string
-          interval_multiplier: number | null
-          low_score_multiplier: number | null
-          max_hard_per_day: number | null
-          max_medium_per_day: number | null
-          new_problem_multiplier: number | null
+          max_reviews_per_day: number | null
           updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
-          daily_effort_budget?: number | null
+          daily_new_problems?: number | null
           id?: string
-          interval_multiplier?: number | null
-          low_score_multiplier?: number | null
-          max_hard_per_day?: number | null
-          max_medium_per_day?: number | null
-          new_problem_multiplier?: number | null
+          max_reviews_per_day?: number | null
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
-          daily_effort_budget?: number | null
+          daily_new_problems?: number | null
           id?: string
-          interval_multiplier?: number | null
-          low_score_multiplier?: number | null
-          max_hard_per_day?: number | null
-          max_medium_per_day?: number | null
-          new_problem_multiplier?: number | null
+          max_reviews_per_day?: number | null
           updated_at?: string
           user_id?: string
         }

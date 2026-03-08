@@ -5,10 +5,9 @@ import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
 import { ScoreSelector } from './ScoreSelector';
 import { ProblemTimer } from './ProblemTimer';
-import { EffortBadge } from './EffortBadge';
 import { CodeEditor } from './CodeEditor';
 import { MultilineCodeText } from './InlineCodeText';
-import { getDaysUntilReview, formatTime, EFFORT_POINTS, calculateProblemEffort, NoteEntry } from '@/lib/spacedRepetition';
+import { getDaysUntilReview, formatTime, NoteEntry } from '@/lib/spacedRepetition';
 import { getNeetCodeUrl, getNeetCodeVideoUrl } from '@/lib/neetcodeUrls';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -96,10 +95,6 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
   };
 
   const daysUntilReview = problem.reviewData ? getDaysUntilReview(problem.reviewData.nextReview) : null;
-  const baseEffort = EFFORT_POINTS[problem.difficulty];
-  const actualEffort = calculateProblemEffort(problem.difficulty, problem.reviewData, problem.status);
-  const isNew = problem.status === 'new';
-  const isLowScore = problem.reviewData ? problem.reviewData.score <= 2 : false;
   const notesHistory = problem.reviewData?.notesHistory || [];
 
   return (
@@ -129,12 +124,6 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
             <div className="flex items-center gap-3 mt-1">
               <DifficultyBadge difficulty={problem.difficulty} />
               <StatusBadge status={problem.status} />
-              <EffortBadge
-                baseEffort={baseEffort}
-                actualEffort={actualEffort}
-                isNew={isNew}
-                isLowScore={isLowScore}
-              />
               {problem.reviewData?.timeSpentSeconds && (
                 <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Last solve time">
                   <Timer className="w-3 h-3" />

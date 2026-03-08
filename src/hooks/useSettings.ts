@@ -3,23 +3,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
 export interface Settings {
-  dailyEffortBudget: number;
-  maxHardPerDay: number;
-  maxMediumPerDay: number;
-  newProblemMultiplier: number;
-  lowScoreMultiplier: number;
-  minNewProblemsPerDay: number; // Guarantee at least this many new problems daily
-  intervalMultiplier: number; // Multiplier for all spaced repetition intervals (1.0 = default, 2.0 = double spacing)
+  dailyNewProblems: number;  // How many new problems to learn per day (default: 1)
+  maxReviewsPerDay: number;  // Max overdue problems to show per day (default: 5)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  dailyEffortBudget: 8,
-  maxHardPerDay: 1,
-  maxMediumPerDay: 3,
-  newProblemMultiplier: 1.5,
-  lowScoreMultiplier: 1.3,
-  minNewProblemsPerDay: 1, // Always introduce at least 1 new problem per day
-  intervalMultiplier: 1.0, // Default: no extra spacing
+  dailyNewProblems: 1,
+  maxReviewsPerDay: 5,
 };
 
 const SETTINGS_KEY = 'grind75-settings';
@@ -55,13 +45,8 @@ export const useSettings = () => {
           console.error('Error loading settings:', error);
         } else if (data) {
           setSettings({
-            dailyEffortBudget: data.daily_effort_budget ?? DEFAULT_SETTINGS.dailyEffortBudget,
-            maxHardPerDay: data.max_hard_per_day ?? DEFAULT_SETTINGS.maxHardPerDay,
-            maxMediumPerDay: data.max_medium_per_day ?? DEFAULT_SETTINGS.maxMediumPerDay,
-            newProblemMultiplier: Number(data.new_problem_multiplier) ?? DEFAULT_SETTINGS.newProblemMultiplier,
-            lowScoreMultiplier: Number(data.low_score_multiplier) ?? DEFAULT_SETTINGS.lowScoreMultiplier,
-            minNewProblemsPerDay: DEFAULT_SETTINGS.minNewProblemsPerDay, // Not stored in DB yet
-            intervalMultiplier: Number((data as any).interval_multiplier) ?? DEFAULT_SETTINGS.intervalMultiplier,
+            dailyNewProblems: (data as any).daily_new_problems ?? DEFAULT_SETTINGS.dailyNewProblems,
+            maxReviewsPerDay: (data as any).max_reviews_per_day ?? DEFAULT_SETTINGS.maxReviewsPerDay,
           });
         }
       }
@@ -71,7 +56,7 @@ export const useSettings = () => {
     loadSettings();
   }, [user]);
 
-  // Save to localStorage for non-authenticated users
+  // Persist to localStorage for non-authenticated users
   useEffect(() => {
     if (!user) {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -87,15 +72,9 @@ export const useSettings = () => {
         .from('user_settings')
         .upsert({
           user_id: user.id,
-          daily_effort_budget: newSettings.dailyEffortBudget,
-          max_hard_per_day: newSettings.maxHardPerDay,
-          max_medium_per_day: newSettings.maxMediumPerDay,
-          new_problem_multiplier: newSettings.newProblemMultiplier,
-          low_score_multiplier: newSettings.lowScoreMultiplier,
-          interval_multiplier: newSettings.intervalMultiplier,
-        } as any, {
-          onConflict: 'user_id',
-        });
+          daily_new_problems: newSettings.dailyNewProblems,
+          max_reviews_per_day: newSettings.maxReviewsPerDay,
+        } as any, { onConflict: 'user_id' });
 
       if (error) {
         console.error('Error saving settings:', error);
@@ -105,7 +84,7 @@ export const useSettings = () => {
 
   const resetSettings = useCallback(async () => {
     setSettings(DEFAULT_SETTINGS);
-    
+
     if (user) {
       const { error } = await supabase
         .from('user_settings')

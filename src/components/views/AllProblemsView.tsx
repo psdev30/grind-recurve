@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { ProblemCard } from './ProblemCard';
-import { PatternMasteryStats } from './PatternMasteryStats';
+import { ProblemCard } from '../ProblemCard';
+import { PatternMasteryStats } from '../PatternMasteryStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { allTopics, Topic } from '@/data/neetcode150';
 import { ChevronDown, ChevronRight, Filter, X, Archive, Search, RotateCcw } from 'lucide-react';

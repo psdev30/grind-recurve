@@ -1,8 +1,8 @@
-import { ProblemCard } from './ProblemCard';
-import { StatsCard } from './StatsCard';
-import { TopicProgressStats } from './TopicProgressStats';
+import { ProblemCard } from '../ProblemCard';
+import { StatsCard } from '../StatsCard';
+import { TopicProgressStats } from '../TopicProgressStats';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
-import { Target, Flame, CheckCircle, Clock, Timer, Zap, TrendingDown, Archive, Plus, Sparkles } from 'lucide-react';
+import { Target, Flame, CheckCircle, Timer, Archive, Sparkles } from 'lucide-react';
 import { formatTime } from '@/lib/spacedRepetition';
 import { Difficulty } from '@/data/neetcode150';
 import { Button } from '@/components/ui/button';
@@ -20,14 +20,12 @@ interface TodayViewProps {
     completed: number;
   };
   timeStats: Record<Difficulty, number>;
-  effortStats: { 
-    used: number; 
-    remaining: number;
-    total: number;
-    budget: number;
+  dailyStats: {
+    totalCount: number;
     completedCount: number;
     remainingCount: number;
-    bonusEffort?: number;
+    reviewsCount: number;
+    newCount: number;
   };
   onReview: (problemId: number, score: number, timeSpentSeconds: number, notes?: string, timeComplexity?: string, spaceComplexity?: string, codeSolution?: string) => void;
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
@@ -37,7 +35,7 @@ interface TodayViewProps {
   onRequestBonusProblem?: () => void;
 }
 
-export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effortStats, onReview, onUpdateNotes, onSkip, onRetire, canRequestBonusProblem, onRequestBonusProblem }: TodayViewProps) => {
+export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, dailyStats, onReview, onUpdateNotes, onSkip, onRetire, canRequestBonusProblem, onRequestBonusProblem }: TodayViewProps) => {
   const dueCount = todaysProblems.filter(p => p.status === 'due').length;
   const newCount = todaysProblems.filter(p => p.status === 'new').length;
 
@@ -56,16 +54,16 @@ export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effor
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatsCard
           label="Problems Left"
-          value={effortStats.remainingCount}
-          subtitle={effortStats.completedCount > 0 ? `${effortStats.completedCount} done today` : undefined}
+          value={dailyStats.remainingCount}
+          subtitle={dailyStats.completedCount > 0 ? `${dailyStats.completedCount} done today` : undefined}
           icon={<Target className="w-5 h-5" />}
           color="primary"
         />
         <StatsCard
-          label="Effort Remaining"
-          value={`${Math.round(effortStats.remaining)}/${effortStats.budget}`}
-          subtitle={effortStats.used > 0 ? `${Math.round(effortStats.used)} used` : undefined}
-          icon={<Zap className="w-5 h-5" />}
+          label="Unseen Problems"
+          value={stats.new}
+          subtitle={stats.upcoming > 0 ? `${stats.upcoming} in progress` : undefined}
+          icon={<Flame className="w-5 h-5" />}
           color="warning"
         />
         <StatsCard
@@ -107,7 +105,7 @@ export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effor
         </div>
         {newCount === 0 && dueCount > 0 && (
           <p className="text-xs text-muted-foreground mt-2 text-center">
-            Increase "Min New Problems/Day" in Settings to guarantee new problems.
+            Increase "New Problems Per Day" in Settings to guarantee new problems.
           </p>
         )}
       </div>
@@ -146,7 +144,7 @@ export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effor
       <div>
         <div className="flex items-center gap-3 mb-4 flex-wrap">
           <h2 className="text-xl font-mono font-semibold">
-            {effortStats.remainingCount === 0 ? "All Done!" : "Problems Left"}
+            {dailyStats.remainingCount === 0 ? "All Done!" : "Problems Left"}
           </h2>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             {dueCount > 0 && <span>{dueCount} review{dueCount > 1 ? 's' : ''}</span>}
@@ -188,11 +186,6 @@ export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, effor
                 <Sparkles className="w-4 h-4 text-primary" />
                 <span>Want to do more? Get a bonus problem</span>
               </Button>
-            )}
-            {effortStats.bonusEffort && effortStats.bonusEffort > 0 && (
-              <p className="text-xs text-muted-foreground mt-4">
-                🌟 Bonus effort today: +{effortStats.bonusEffort}
-              </p>
             )}
           </div>
         ) : (

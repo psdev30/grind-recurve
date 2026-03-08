@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Header } from '@/components/Header';
-import { TodayView } from '@/components/TodayView';
-import { AllProblemsView } from '@/components/AllProblemsView';
-import { CalendarView } from '@/components/CalendarView';
-import { SettingsView } from '@/components/SettingsView';
-import { WeeklySummaryView } from '@/components/WeeklySummaryView';
+import { TodayView } from '@/components/views/TodayView';
+import { AllProblemsView } from '@/components/views/AllProblemsView';
+import { CalendarView } from '@/components/views/CalendarView';
+import { SettingsView } from '@/components/views/SettingsView';
+import { WeeklySummaryView } from '@/components/views/WeeklySummaryView';
 import { useProblemsStore } from '@/hooks/useProblemsStore';
 import { useSettings } from '@/hooks/useSettings';
 import { cn } from '@/lib/utils';
@@ -25,14 +25,13 @@ const Index = () => {
     unretireProblem,
     getProblemsWithReview,
     getRemainingTodaysProblems,
-    getTodaysEffortStats,
+    getTodayStats,
     getStats,
     getTimeStats,
     resetProgress,
     importData,
     requestBonusProblem,
     canRequestBonusProblem,
-    applyIntervalMultiplierToExisting,
   } = useProblemsStore();
 
   const handleReview = (
@@ -42,21 +41,10 @@ const Index = () => {
     notes?: string,
     timeComplexity?: string,
     spaceComplexity?: string,
-    codeSolution?: string
+    codeSolution?: string,
   ) => {
-    updateReview(
-      problemId, 
-      score, 
-      timeSpentSeconds, 
-      notes, 
-      timeComplexity, 
-      spaceComplexity, 
-      codeSolution,
-      settings.intervalMultiplier
-    );
-    toast.success('Review saved!', {
-      description: `Score: ${score}/5. Next review scheduled.`,
-    });
+    updateReview(problemId, score, timeSpentSeconds, notes, timeComplexity, spaceComplexity, codeSolution);
+    toast.success('Review saved!', { description: `Score: ${score}/5. Next review scheduled.` });
   };
 
   const handleUpdateNotes = (
@@ -64,7 +52,7 @@ const Index = () => {
     notes: string,
     timeComplexity: string,
     spaceComplexity: string,
-    codeSolution?: string
+    codeSolution?: string,
   ) => {
     updateNotes(problemId, notes, timeComplexity, spaceComplexity, codeSolution);
     toast.success('Saved!');
@@ -72,51 +60,41 @@ const Index = () => {
 
   const handleSkip = (problemId: number) => {
     skipProblem(problemId);
-    toast.info('Problem skipped', {
-      description: 'This problem will appear again tomorrow.',
-    });
+    toast.info('Problem skipped', { description: 'This problem will appear again tomorrow.' });
   };
 
   const handleRetire = (problemId: number) => {
     retireProblem(problemId);
-    toast.success('Problem retired', {
-      description: 'This problem has been archived and won\'t appear in reviews.',
-    });
+    toast.success('Problem retired', { description: "This problem has been archived and won't appear in reviews." });
   };
 
   const handleUnretire = (problemId: number) => {
     unretireProblem(problemId);
-    toast.success('Problem restored', {
-      description: 'This problem will appear in tomorrow\'s reviews.',
-    });
+    toast.success('Problem restored', { description: "This problem will appear in tomorrow's reviews." });
   };
 
   const handleReset = () => {
     resetProgress();
-    toast.success('Progress reset', {
-      description: 'All your data has been cleared.',
-    });
+    toast.success('Progress reset', { description: 'All your data has been cleared.' });
   };
 
-  // Wait for data to load before generating the plan
   const problems = loading ? [] : getProblemsWithReview();
   const todaysProblems = loading ? [] : getRemainingTodaysProblems(settings);
-  const stats = loading ? { total: 0, new: 0, due: 0, upcoming: 0, mastered: 0, retired: 0, completed: 0 } : getStats();
+  const stats = loading
+    ? { total: 0, new: 0, due: 0, upcoming: 0, mastered: 0, retired: 0, completed: 0 }
+    : getStats();
   const timeStats = loading ? { Easy: 0, Medium: 0, Hard: 0 } : getTimeStats();
-  const effortStats = loading ? { used: 0, remaining: 0, total: 0, budget: settings.dailyEffortBudget, completedCount: 0, remainingCount: 0, bonusEffort: 0 } : getTodaysEffortStats(settings);
-  const allProblems = problems;
+  const dailyStats = loading
+    ? { totalCount: 0, completedCount: 0, remainingCount: 0, reviewsCount: 0, newCount: 0 }
+    : getTodayStats(settings);
   const canRequestBonus = loading ? false : canRequestBonusProblem(settings);
 
   const handleRequestBonusProblem = () => {
-    const bonusProblem = requestBonusProblem(settings);
-    if (bonusProblem) {
-      toast.success('Bonus problem added!', {
-        description: `${bonusProblem.name} has been added to your queue.`,
-      });
+    const bonus = requestBonusProblem(settings);
+    if (bonus) {
+      toast.success('Bonus problem added!', { description: `${bonus.name} has been added to your queue.` });
     } else {
-      toast.info('No more problems available', {
-        description: 'You\'ve completed or scheduled all available problems!',
-      });
+      toast.info('No more problems available', { description: "You've completed or scheduled all available problems!" });
     }
   };
 
@@ -128,106 +106,64 @@ const Index = () => {
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4" />
               <p className="text-muted-foreground">Loading your progress...</p>
             </div>
           </div>
         ) : (
           <>
-        {/* Tab Navigation */}
-        <div className="flex items-center gap-1 p-1 bg-secondary rounded-lg w-fit mb-8">
-          <button
-            onClick={() => setActiveTab('today')}
-            className={cn(
-              'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
-              activeTab === 'today'
-                ? 'bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Today
-          </button>
-          <button
-            onClick={() => setActiveTab('all')}
-            className={cn(
-              'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
-              activeTab === 'all'
-                ? 'bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            All Problems
-          </button>
-          <button
-            onClick={() => setActiveTab('calendar')}
-            className={cn(
-              'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
-              activeTab === 'calendar'
-                ? 'bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Calendar
-          </button>
-          <button
-            onClick={() => setActiveTab('weekly')}
-            className={cn(
-              'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
-              activeTab === 'weekly'
-                ? 'bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Weekly
-          </button>
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={cn(
-              'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
-              activeTab === 'settings'
-                ? 'bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Settings
-          </button>
-        </div>
+            {/* Tab Navigation */}
+            <div className="flex items-center gap-1 p-1 bg-secondary rounded-lg w-fit mb-8">
+              {(['today', 'all', 'calendar', 'weekly', 'settings'] as Tab[]).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={cn(
+                    'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 capitalize',
+                    activeTab === tab
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {tab === 'all' ? 'All Problems' : tab === 'weekly' ? 'Weekly' : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                </button>
+              ))}
+            </div>
 
-        {/* Content */}
-        {activeTab === 'today' ? (
-          <TodayView
-            todaysProblems={todaysProblems}
-            allProblems={allProblems}
-            stats={stats}
-            timeStats={timeStats}
-            effortStats={effortStats}
-            onReview={handleReview}
-            onUpdateNotes={handleUpdateNotes}
-            onSkip={handleSkip}
-            onRetire={handleRetire}
-            canRequestBonusProblem={canRequestBonus}
-            onRequestBonusProblem={handleRequestBonusProblem}
-          />
-        ) : activeTab === 'all' ? (
-          <AllProblemsView
-            problems={problems}
-            onReview={handleReview}
-            onUpdateNotes={handleUpdateNotes}
-            onRetire={handleRetire}
-            onUnretire={handleUnretire}
-          />
-        ) : activeTab === 'calendar' ? (
-          <CalendarView reviewDataMap={reviewDataMap} />
-        ) : activeTab === 'weekly' ? (
-          <WeeklySummaryView reviewDataMap={reviewDataMap} />
-        ) : (
-          <SettingsView
-            settings={settings}
-            onUpdate={updateSettings}
-            onReset={resetSettings}
-            onApplyIntervalMultiplier={applyIntervalMultiplierToExisting}
-          />
-        )}
+            {/* Content */}
+            {activeTab === 'today' ? (
+              <TodayView
+                todaysProblems={todaysProblems}
+                allProblems={problems}
+                stats={stats}
+                timeStats={timeStats}
+                dailyStats={dailyStats}
+                onReview={handleReview}
+                onUpdateNotes={handleUpdateNotes}
+                onSkip={handleSkip}
+                onRetire={handleRetire}
+                canRequestBonusProblem={canRequestBonus}
+                onRequestBonusProblem={handleRequestBonusProblem}
+              />
+            ) : activeTab === 'all' ? (
+              <AllProblemsView
+                problems={problems}
+                onReview={handleReview}
+                onUpdateNotes={handleUpdateNotes}
+                onRetire={handleRetire}
+                onUnretire={handleUnretire}
+              />
+            ) : activeTab === 'calendar' ? (
+              <CalendarView reviewDataMap={reviewDataMap} />
+            ) : activeTab === 'weekly' ? (
+              <WeeklySummaryView reviewDataMap={reviewDataMap} />
+            ) : (
+              <SettingsView
+                settings={settings}
+                onUpdate={updateSettings}
+                onReset={resetSettings}
+              />
+            )}
           </>
         )}
       </main>
