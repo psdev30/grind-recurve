@@ -191,7 +191,7 @@ const Index = () => {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  Custom
+                  Ad Hoc
                 </button>
               </div>
             </div>

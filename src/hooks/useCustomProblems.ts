@@ -60,7 +60,7 @@ export const useCustomProblems = () => {
         .order('created_at', { ascending: true });
 
       if (cpError) {
-        toast.error('Failed to load custom problems');
+        // Table may not exist yet if migration hasn't been run — silently show empty state
         setLoading(false);
         return;
       }
@@ -131,7 +131,7 @@ export const useCustomProblems = () => {
       createdAt: data.created_at,
     };
     setCustomProblems(prev => [...prev, newProblem]);
-    toast.success('Custom problem added!');
+    toast.success('Problem added!');
   }, [user]);
 
   const deleteCustomProblem = useCallback(async (id: string, name: string, clientId: number) => {
