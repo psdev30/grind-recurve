@@ -5,12 +5,14 @@ import { AllProblemsView } from '@/components/views/AllProblemsView';
 import { CalendarView } from '@/components/views/CalendarView';
 import { SettingsView } from '@/components/views/SettingsView';
 import { WeeklySummaryView } from '@/components/views/WeeklySummaryView';
+import { CustomProblemsView } from '@/components/views/CustomProblemsView';
 import { useProblemsStore } from '@/hooks/useProblemsStore';
+import { useCustomProblems } from '@/hooks/useCustomProblems';
 import { useSettings } from '@/hooks/useSettings';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-type Tab = 'today' | 'all' | 'calendar' | 'weekly' | 'settings';
+type Tab = 'today' | 'all' | 'calendar' | 'weekly' | 'settings' | 'custom';
 
 const Index = () => {
   const [activeTab, setActiveTab] = useState<Tab>('today');
@@ -18,11 +20,14 @@ const Index = () => {
   const {
     reviewDataMap,
     loading: storeLoading,
+    completedToday,
+    todayQueuedIds,
     updateReview,
     updateNotes,
     skipProblem,
     retireProblem,
     unretireProblem,
+    addProblemToToday,
     getProblemsWithReview,
     getRemainingTodaysProblems,
     getTodayStats,
@@ -34,7 +39,17 @@ const Index = () => {
     canRequestBonusProblem,
   } = useProblemsStore();
 
-  const loading = storeLoading || settingsLoading;
+  const {
+    customProblems,
+    loading: customLoading,
+    addCustomProblem,
+    deleteCustomProblem,
+    updateCustomReview,
+    updateCustomNotes,
+    getCustomProblemsWithReview,
+  } = useCustomProblems();
+
+  const loading = storeLoading || settingsLoading || customLoading;
 
   const handleReview = (
     problemId: number,
@@ -101,6 +116,39 @@ const Index = () => {
     }
   };
 
+  const handleAddToToday = (problemId: number) => {
+    addProblemToToday(problemId);
+    const problem = problems.find(p => p.id === problemId);
+    toast.success('Added to today!', { description: `${problem?.name} has been added to today's queue.` });
+  };
+
+  const handleCustomReview = (
+    problemId: number,
+    score: number,
+    timeSpentSeconds: number,
+    notes?: string,
+    timeComplexity?: string,
+    spaceComplexity?: string,
+    codeSolution?: string,
+    scratchNotes?: string,
+  ) => {
+    updateCustomReview(problemId, score, timeSpentSeconds, notes, timeComplexity, spaceComplexity, codeSolution, scratchNotes);
+    toast.success('Review saved!', { description: `Score: ${score}/5. Next review scheduled.` });
+  };
+
+  const handleCustomUpdateNotes = (
+    problemId: number,
+    notes: string,
+    timeComplexity: string,
+    spaceComplexity: string,
+    codeSolution?: string,
+  ) => {
+    updateCustomNotes(problemId, notes, timeComplexity, spaceComplexity, codeSolution);
+    toast.success('Saved!');
+  };
+
+  const customProblemsWithReview = loading ? [] : getCustomProblemsWithReview();
+
   return (
     <div className="min-h-screen bg-background">
       <Header onReset={handleReset} reviewDataMap={reviewDataMap} onImport={importData} />
@@ -116,21 +164,36 @@ const Index = () => {
         ) : (
           <>
             {/* Tab Navigation */}
-            <div className="flex items-center gap-1 p-1 bg-secondary rounded-lg w-fit mb-8">
-              {(['today', 'all', 'calendar', 'weekly', 'settings'] as Tab[]).map(tab => (
+            <div className="flex items-center justify-between mb-8 gap-4 flex-wrap">
+              <div className="flex items-center gap-1 p-1 bg-secondary rounded-lg">
+                {(['today', 'all', 'calendar', 'weekly', 'settings'] as Tab[]).map(tab => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={cn(
+                      'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 capitalize',
+                      activeTab === tab
+                        ? 'bg-card text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {tab === 'all' ? 'All Problems' : tab === 'weekly' ? 'Weekly' : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1 p-1 bg-secondary rounded-lg">
                 <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => setActiveTab('custom')}
                   className={cn(
-                    'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 capitalize',
-                    activeTab === tab
+                    'px-4 py-2 rounded-md text-sm font-medium transition-all duration-200',
+                    activeTab === 'custom'
                       ? 'bg-card text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {tab === 'all' ? 'All Problems' : tab === 'weekly' ? 'Weekly' : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                  Custom
                 </button>
-              ))}
+              </div>
             </div>
 
             {/* Content */}
@@ -155,16 +218,28 @@ const Index = () => {
                 onUpdateNotes={handleUpdateNotes}
                 onRetire={handleRetire}
                 onUnretire={handleUnretire}
+                onAddToToday={handleAddToToday}
+                todayQueuedIds={todayQueuedIds}
+                completedToday={completedToday}
               />
             ) : activeTab === 'calendar' ? (
               <CalendarView reviewDataMap={reviewDataMap} />
             ) : activeTab === 'weekly' ? (
               <WeeklySummaryView reviewDataMap={reviewDataMap} />
-            ) : (
+            ) : activeTab === 'settings' ? (
               <SettingsView
                 settings={settings}
                 onUpdate={updateSettings}
                 onReset={resetSettings}
+              />
+            ) : (
+              <CustomProblemsView
+                problems={customProblemsWithReview}
+                customMeta={customProblems}
+                onReview={handleCustomReview}
+                onUpdateNotes={handleCustomUpdateNotes}
+                onAdd={addCustomProblem}
+                onDelete={deleteCustomProblem}
               />
             )}
           </>

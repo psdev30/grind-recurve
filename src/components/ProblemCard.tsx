@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward, Archive, RotateCcw } from 'lucide-react';
+import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward, Archive, RotateCcw, Plus } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
@@ -35,6 +35,7 @@ interface ProblemCardProps {
   onSkip?: (problemId: number) => void;
   onRetire?: (problemId: number) => void;
   onUnretire?: (problemId: number) => void;
+  onAddToToday?: () => void;
   showWeek?: boolean;
   isExpanded?: boolean;
   searchQuery?: string;
@@ -63,7 +64,7 @@ const HighlightedText = ({ text, query }: { text: string; query?: string }) => {
   );
 };
 
-export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, onUnretire, showWeek = false, isExpanded: defaultExpanded = false, searchQuery }: ProblemCardProps) => {
+export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, onUnretire, onAddToToday, showWeek = false, isExpanded: defaultExpanded = false, searchQuery }: ProblemCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   const [selectedScore, setSelectedScore] = useState<number | undefined>();
   const [notes, setNotes] = useState('');
@@ -148,6 +149,16 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
         </div>
         
         <div className="flex items-center gap-3">
+          {onAddToToday && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onAddToToday(); }}
+              title="Add to today's queue"
+              className="p-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          )}
+          {problem.url && problem.url !== '#' && (
           <a
             href={problem.url}
             target="_blank"
@@ -157,6 +168,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
           >
             <ExternalLink className="w-4 h-4" />
           </a>
+          )}
           {isExpanded ? (
             <ChevronUp className="w-5 h-5 text-muted-foreground" />
           ) : (

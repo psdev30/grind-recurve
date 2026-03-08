@@ -511,6 +511,30 @@ export const useProblemsStore = () => {
     [todaysPlan, generateTodaysPlan, completedToday, loading],
   );
 
+  // ── addProblemToToday ─────────────────────────────────────────────────────
+  const addProblemToToday = useCallback(
+    (problemId: number) => {
+      const problem = neetcode150Problems.find(p => p.id === problemId);
+      if (!problem) return;
+
+      setTodaysPlan(prev => {
+        const base = prev || {
+          date: getTodayString(),
+          problems: [],
+          completedIds: [],
+          bonusProblems: [],
+        };
+        if ([...base.problems, ...base.bonusProblems].some(p => p.id === problemId)) return base;
+        const status = getReviewStatus(reviewDataMap[problemId]);
+        return {
+          ...base,
+          bonusProblems: [...base.bonusProblems, { id: problemId, status }],
+        };
+      });
+    },
+    [reviewDataMap],
+  );
+
   // ── getTodaysProblems ────────────────────────────────────────────────────
   const getTodaysProblems = useCallback(
     (settings: Settings): ProblemWithReview[] => {
@@ -525,6 +549,8 @@ export const useProblemsStore = () => {
         .filter(p => {
           if (!allIds.has(p.id)) return false;
           if (completedToday.has(p.id)) return false;
+          // Always show manually-added bonus problems regardless of status
+          if (bonusIds.has(p.id) && !planIds.has(p.id)) return true;
           const status = getReviewStatus(p.reviewData);
           return status === 'due' || status === 'new';
         })
@@ -685,15 +711,22 @@ export const useProblemsStore = () => {
     setReviewDataMap(data);
   }, []);
 
+  const todayQueuedIds = new Set([
+    ...(todaysPlan?.problems.map(p => p.id) || []),
+    ...(todaysPlan?.bonusProblems.map(p => p.id) || []),
+  ]);
+
   return {
     reviewDataMap,
     loading,
     completedToday,
+    todayQueuedIds,
     updateReview,
     updateNotes,
     skipProblem,
     retireProblem,
     unretireProblem,
+    addProblemToToday,
     getProblemsWithReview,
     getTodaysProblems,
     getRemainingTodaysProblems,

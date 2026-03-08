@@ -22,12 +22,15 @@ interface AllProblemsViewProps {
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string) => void;
   onRetire?: (problemId: number) => void;
   onUnretire?: (problemId: number) => void;
+  onAddToToday?: (problemId: number) => void;
+  todayQueuedIds?: Set<number>;
+  completedToday?: Set<number>;
 }
 
 type StatusFilter = 'all' | 'new' | 'due' | 'upcoming' | 'mastered' | 'retired';
 type DifficultyFilter = 'all' | 'Easy' | 'Medium' | 'Hard';
 
-export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, onUnretire }: AllProblemsViewProps) => {
+export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, onUnretire, onAddToToday, todayQueuedIds, completedToday }: AllProblemsViewProps) => {
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set(['Array']));
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
@@ -357,6 +360,13 @@ export const AllProblemsView = ({ problems, onReview, onUpdateNotes, onRetire, o
                           onRetire={onRetire}
                           onUnretire={onUnretire}
                           searchQuery={searchQuery}
+                          onAddToToday={
+                            onAddToToday &&
+                            !todayQueuedIds?.has(problem.id) &&
+                            !completedToday?.has(problem.id)
+                              ? () => onAddToToday(problem.id)
+                              : undefined
+                          }
                         />
                       </div>
                     ))}
