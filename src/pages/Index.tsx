@@ -14,10 +14,10 @@ type Tab = 'today' | 'all' | 'calendar' | 'weekly' | 'settings';
 
 const Index = () => {
   const [activeTab, setActiveTab] = useState<Tab>('today');
-  const { settings, updateSettings, resetSettings } = useSettings();
+  const { settings, updateSettings, resetSettings, loading: settingsLoading } = useSettings();
   const {
     reviewDataMap,
-    loading,
+    loading: storeLoading,
     updateReview,
     updateNotes,
     skipProblem,
@@ -33,6 +33,8 @@ const Index = () => {
     requestBonusProblem,
     canRequestBonusProblem,
   } = useProblemsStore();
+
+  const loading = storeLoading || settingsLoading;
 
   const handleReview = (
     problemId: number,

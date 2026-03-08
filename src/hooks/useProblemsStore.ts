@@ -16,9 +16,6 @@ import { validateReviewInput, validateNotesInput } from '@/lib/validationSchemas
 
 export type { ReviewData };
 
-const STORAGE_KEY = 'neetcode150-review-data';
-const TODAYS_PLAN_KEY = 'neetcode150-todays-plan';
-
 export interface ProblemWithReview extends Problem {
   reviewData?: ReviewData;
   status: 'new' | 'due' | 'upcoming' | 'mastered' | 'retired';
@@ -39,25 +36,6 @@ interface TodaysPlan {
 const getTodayString = () =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
-const loadTodaysPlan = (): TodaysPlan | null => {
-  const stored = localStorage.getItem(TODAYS_PLAN_KEY);
-  if (!stored) return null;
-  try {
-    const plan = JSON.parse(stored) as TodaysPlan;
-    if (plan.date === getTodayString()) {
-      return { ...plan, bonusProblems: plan.bonusProblems || [] };
-    }
-    localStorage.removeItem(TODAYS_PLAN_KEY);
-  } catch {
-    // ignore
-  }
-  return null;
-};
-
-const saveTodaysPlan = (plan: TodaysPlan) => {
-  localStorage.setItem(TODAYS_PLAN_KEY, JSON.stringify(plan));
-};
-
 // ─── Row → ReviewData mapping ─────────────────────────────────────────────────
 
 const rowToReviewData = (row: any, problemId: number): ReviewData => ({
@@ -65,7 +43,7 @@ const rowToReviewData = (row: any, problemId: number): ReviewData => ({
   lastReviewed: row.last_reviewed || '',
   score: row.score || 0,
   reviewCount: row.review_count || 0,
-  successCount: row.success_count ?? (row.review_count || 0), // fallback for old rows
+  successCount: row.success_count ?? (row.review_count || 0),
   nextReview: row.next_review || '',
   notes: row.notes || '',
   timeComplexity: row.time_complexity || '',
@@ -86,154 +64,56 @@ export const useProblemsStore = () => {
   const [reviewDataMap, setReviewDataMap] = useState<Record<number, ReviewData>>({});
   const [loading, setLoading] = useState(true);
   const [completedToday, setCompletedToday] = useState<Set<number>>(new Set());
-  const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | null>(() => loadTodaysPlan());
-  const hasMigrated = useRef(false);
+  const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | null>(null);
   const planInitialized = useRef(false);
 
-  // Keep plan in localStorage whenever it changes
+  // ── Load data from Supabase ───────────────────────────────────────────────
   useEffect(() => {
-    if (todaysPlan) saveTodaysPlan(todaysPlan);
-  }, [todaysPlan]);
+    if (!user) return;
 
-  // Sync completedToday into the plan
-  useEffect(() => {
-    if (!todaysPlan) return;
-    const current = new Set(todaysPlan.completedIds);
-    const changed =
-      completedToday.size !== current.size ||
-      Array.from(completedToday).some(id => !current.has(id));
-    if (changed) {
-      setTodaysPlan(prev =>
-        prev ? { ...prev, completedIds: Array.from(completedToday) } : null,
-      );
-    }
-  }, [completedToday]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── Migrate localStorage → Supabase on first login ──────────────────────────
-  const migrateLocalStorageToCloud = useCallback(async (userId: string) => {
-    const stored =
-      localStorage.getItem(STORAGE_KEY) || localStorage.getItem('grind75-review-data');
-    if (!stored) return;
-
-    try {
-      const localData: Record<number, ReviewData> = JSON.parse(stored);
-      const entries = Object.entries(localData);
-      if (entries.length === 0) return;
-
-      // Don't overwrite existing cloud data
-      const { data: existing } = await supabase
-        .from('problem_progress')
-        .select('id')
-        .eq('user_id', userId)
-        .limit(1);
-      if (existing && existing.length > 0) return;
-
-      const upsertData = entries
-        .map(([, rd]) => {
-          const problem = neetcode150Problems.find(
-            p => p.name === (rd as any).problemName || p.id === rd.problemId,
-          );
-          if (!problem) return null;
-          return {
-            user_id: userId,
-            problem_name: problem.name,
-            score: rd.score,
-            time_spent: rd.timeSpentSeconds || rd.totalTimeSpent || 0,
-            notes: rd.notes || '',
-            last_reviewed: rd.lastReviewed || null,
-            next_review: rd.nextReview || null,
-            review_count: rd.reviewCount || 0,
-            success_count: rd.successCount ?? rd.reviewCount ?? 0,
-            time_complexity: rd.timeComplexity || '',
-            space_complexity: rd.spaceComplexity || '',
-            code_solution: rd.codeSolution || '',
-            notes_history: rd.notesHistory || [],
-            ease_factor: rd.easinessFactor ?? DEFAULT_EASE,
-            interval_days: rd.interval ?? 0,
-            retired: rd.retired ?? false,
-          };
-        })
-        .filter(Boolean);
-
-      if (upsertData.length > 0) {
-        const { error } = await supabase
-          .from('problem_progress')
-          .upsert(upsertData as any[], { onConflict: 'user_id,problem_name' });
-        if (error) {
-          console.error('Error migrating data:', error);
-        } else {
-          toast.success(`Migrated ${upsertData.length} problems to cloud!`);
-          localStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem('grind75-review-data');
-        }
-      }
-    } catch (e) {
-      console.error('Failed to migrate localStorage data:', e);
-    }
-  }, []);
-
-  // ── Load data ────────────────────────────────────────────────────────────────
-  useEffect(() => {
     const loadData = async () => {
-      if (user) {
-        if (!hasMigrated.current) {
-          hasMigrated.current = true;
-          await migrateLocalStorageToCloud(user.id);
-        }
+      setLoading(true);
 
-        const { data, error } = await supabase
-          .from('problem_progress')
-          .select('*')
-          .eq('user_id', user.id);
+      const { data, error } = await supabase
+        .from('problem_progress')
+        .select('*')
+        .eq('user_id', user.id);
 
-        if (error) {
-          toast.error('Failed to load progress from cloud');
-          console.error('Error loading progress:', error);
-        } else if (data) {
-          const map: Record<number, ReviewData> = {};
-          data.forEach(row => {
-            const problem = neetcode150Problems.find(p => p.name === row.problem_name);
-            if (problem) {
-              map[problem.id] = rowToReviewData(row, problem.id);
-            }
-          });
-          setReviewDataMap(map);
-
-          // Restore completedToday from saved plan
-          const savedPlan = loadTodaysPlan();
-          if (savedPlan) {
-            setCompletedToday(new Set(savedPlan.completedIds));
+      if (error) {
+        toast.error('Failed to load progress from cloud');
+        console.error('Error loading progress:', error);
+      } else if (data) {
+        const map: Record<number, ReviewData> = {};
+        data.forEach(row => {
+          const problem = neetcode150Problems.find(p => p.name === row.problem_name);
+          if (problem) {
+            map[problem.id] = rowToReviewData(row, problem.id);
           }
-        }
-      } else {
-        hasMigrated.current = false;
-        const stored = localStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          try {
-            setReviewDataMap(JSON.parse(stored));
-          } catch {
-            // ignore
-          }
-        }
-        const savedPlan = loadTodaysPlan();
-        if (savedPlan) {
-          setCompletedToday(new Set(savedPlan.completedIds));
-        }
+        });
+        setReviewDataMap(map);
+
+        // Derive completedToday from rows reviewed today (ET timezone)
+        const todayStr = getTodayString();
+        const completedIds = data
+          .filter(row => {
+            if (!row.last_reviewed) return false;
+            const reviewedDate = new Date(row.last_reviewed).toLocaleDateString('en-CA', {
+              timeZone: 'America/New_York',
+            });
+            return reviewedDate === todayStr;
+          })
+          .map(row => neetcode150Problems.find(p => p.name === row.problem_name)?.id)
+          .filter((id): id is number => id !== undefined);
+        setCompletedToday(new Set(completedIds));
       }
+
       setLoading(false);
     };
 
     loadData();
-  }, [user, migrateLocalStorageToCloud]);
+  }, [user]);
 
-  // Persist locally for non-authenticated users
-  useEffect(() => {
-    if (!user) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(reviewDataMap));
-    }
-  }, [reviewDataMap, user]);
-
-  // ── updateReview ─────────────────────────────────────────────────────────────
+  // ── updateReview ─────────────────────────────────────────────────────────
   const updateReview = useCallback(
     async (
       problemId: number,
@@ -244,6 +124,7 @@ export const useProblemsStore = () => {
       spaceComplexity?: string,
       codeSolution?: string,
     ) => {
+      if (!user) return;
       const problem = neetcode150Problems.find(p => p.id === problemId);
       if (!problem) return;
 
@@ -311,41 +192,39 @@ export const useProblemsStore = () => {
       setReviewDataMap(prev => ({ ...prev, [problemId]: newReviewData }));
       setCompletedToday(prev => new Set([...prev, problemId]));
 
-      if (user) {
-        const { error } = await supabase.from('problem_progress').upsert(
-          [
-            {
-              user_id: user.id,
-              problem_name: problem.name,
-              score: v.score,
-              time_spent: totalTimeSpent,
-              notes: v.notes || '',
-              last_reviewed: new Date().toISOString(),
-              next_review: nextDate.toISOString(),
-              review_count: reviewCount,
-              success_count: newSuccessCount,
-              time_complexity: v.timeComplexity ?? existing?.timeComplexity ?? '',
-              space_complexity: v.spaceComplexity ?? existing?.spaceComplexity ?? '',
-              code_solution: v.codeSolution ?? existing?.codeSolution ?? '',
-              notes_history: JSON.parse(JSON.stringify(notesHistory)),
-              ease_factor: newEaseFactor,
-              interval_days: newInterval,
-              retired: false,
-            },
-          ],
-          { onConflict: 'user_id,problem_name' },
-        );
+      const { error } = await supabase.from('problem_progress').upsert(
+        [
+          {
+            user_id: user.id,
+            problem_name: problem.name,
+            score: v.score,
+            time_spent: totalTimeSpent,
+            notes: v.notes || '',
+            last_reviewed: new Date().toISOString(),
+            next_review: nextDate.toISOString(),
+            review_count: reviewCount,
+            success_count: newSuccessCount,
+            time_complexity: v.timeComplexity ?? existing?.timeComplexity ?? '',
+            space_complexity: v.spaceComplexity ?? existing?.spaceComplexity ?? '',
+            code_solution: v.codeSolution ?? existing?.codeSolution ?? '',
+            notes_history: JSON.parse(JSON.stringify(notesHistory)),
+            ease_factor: newEaseFactor,
+            interval_days: newInterval,
+            retired: false,
+          },
+        ],
+        { onConflict: 'user_id,problem_name' },
+      );
 
-        if (error) {
-          toast.error('Failed to save review to cloud');
-          console.error('Error saving progress:', error);
-        }
+      if (error) {
+        toast.error('Failed to save review to cloud');
+        console.error('Error saving progress:', error);
       }
     },
     [reviewDataMap, user],
   );
 
-  // ── updateNotes ──────────────────────────────────────────────────────────────
+  // ── updateNotes ──────────────────────────────────────────────────────────
   const updateNotes = useCallback(
     async (
       problemId: number,
@@ -354,6 +233,7 @@ export const useProblemsStore = () => {
       spaceComplexity: string,
       codeSolution?: string,
     ) => {
+      if (!user) return;
       const problem = neetcode150Problems.find(p => p.id === problemId);
       if (!problem) return;
 
@@ -395,42 +275,41 @@ export const useProblemsStore = () => {
         },
       }));
 
-      if (user) {
-        const updateData: Record<string, any> = {
-          notes: v.notes,
-          time_complexity: v.timeComplexity,
-          space_complexity: v.spaceComplexity,
-        };
-        if (v.codeSolution !== undefined) updateData.code_solution = v.codeSolution;
+      const updateData: Record<string, any> = {
+        notes: v.notes,
+        time_complexity: v.timeComplexity,
+        space_complexity: v.spaceComplexity,
+      };
+      if (v.codeSolution !== undefined) updateData.code_solution = v.codeSolution;
 
-        if (existing) {
-          const { error } = await supabase
-            .from('problem_progress')
-            .update(updateData)
-            .eq('user_id', user.id)
-            .eq('problem_name', problem.name);
-          if (error) {
-            toast.error('Failed to save notes to cloud');
-            console.error('Error saving notes:', error);
-          }
-        } else {
-          const { error } = await supabase.from('problem_progress').upsert(
-            [{ user_id: user.id, problem_name: problem.name, ...updateData, score: 0, review_count: 0, notes_history: [] }],
-            { onConflict: 'user_id,problem_name' },
-          );
-          if (error) {
-            toast.error('Failed to save notes to cloud');
-            console.error('Error saving notes:', error);
-          }
+      if (existing) {
+        const { error } = await supabase
+          .from('problem_progress')
+          .update(updateData)
+          .eq('user_id', user.id)
+          .eq('problem_name', problem.name);
+        if (error) {
+          toast.error('Failed to save notes to cloud');
+          console.error('Error saving notes:', error);
+        }
+      } else {
+        const { error } = await supabase.from('problem_progress').upsert(
+          [{ user_id: user.id, problem_name: problem.name, ...updateData, score: 0, review_count: 0, notes_history: [] }],
+          { onConflict: 'user_id,problem_name' },
+        );
+        if (error) {
+          toast.error('Failed to save notes to cloud');
+          console.error('Error saving notes:', error);
         }
       }
     },
     [reviewDataMap, user],
   );
 
-  // ── skipProblem ──────────────────────────────────────────────────────────────
+  // ── skipProblem ──────────────────────────────────────────────────────────
   const skipProblem = useCallback(
     async (problemId: number) => {
+      if (!user) return;
       const problem = neetcode150Problems.find(p => p.id === problemId);
       if (!problem) return;
 
@@ -456,35 +335,38 @@ export const useProblemsStore = () => {
       setReviewDataMap(prev => ({ ...prev, [problemId]: updated }));
       setCompletedToday(prev => new Set([...prev, problemId]));
 
-      if (user) {
-        const { error } = await supabase.from('problem_progress').upsert(
-          [
-            {
-              user_id: user.id,
-              problem_name: problem.name,
-              score: updated.score,
-              next_review: nextDate.toISOString(),
-              review_count: updated.reviewCount,
-              last_reviewed: updated.lastReviewed || null,
-              notes: updated.notes,
-              time_complexity: updated.timeComplexity,
-              space_complexity: updated.spaceComplexity,
-            },
-          ],
-          { onConflict: 'user_id,problem_name' },
-        );
-        if (error) {
-          toast.error('Failed to skip problem in cloud');
-          console.error('Error skipping problem:', error);
-        }
+      const { error } = await supabase.from('problem_progress').upsert(
+        [
+          {
+            user_id: user.id,
+            problem_name: problem.name,
+            score: updated.score,
+            next_review: nextDate.toISOString(),
+            review_count: updated.reviewCount,
+            last_reviewed: updated.lastReviewed || null,
+            notes: updated.notes,
+            time_complexity: updated.timeComplexity,
+            space_complexity: updated.spaceComplexity,
+            ease_factor: updated.easinessFactor,
+            interval_days: updated.interval,
+            success_count: updated.successCount,
+            retired: false,
+          },
+        ],
+        { onConflict: 'user_id,problem_name' },
+      );
+      if (error) {
+        toast.error('Failed to skip problem in cloud');
+        console.error('Error skipping problem:', error);
       }
     },
     [reviewDataMap, user],
   );
 
-  // ── retireProblem ────────────────────────────────────────────────────────────
+  // ── retireProblem ────────────────────────────────────────────────────────
   const retireProblem = useCallback(
     async (problemId: number) => {
+      if (!user) return;
       const problem = neetcode150Problems.find(p => p.id === problemId);
       if (!problem) return;
 
@@ -507,25 +389,24 @@ export const useProblemsStore = () => {
 
       setReviewDataMap(prev => ({ ...prev, [problemId]: updated }));
 
-      if (user) {
-        const { error } = await supabase
-          .from('problem_progress')
-          .upsert(
-            [{ user_id: user.id, problem_name: problem.name, retired: true }],
-            { onConflict: 'user_id,problem_name' },
-          );
-        if (error) {
-          toast.error('Failed to retire problem in cloud');
-          console.error('Error retiring problem:', error);
-        }
+      const { error } = await supabase
+        .from('problem_progress')
+        .upsert(
+          [{ user_id: user.id, problem_name: problem.name, retired: true }],
+          { onConflict: 'user_id,problem_name' },
+        );
+      if (error) {
+        toast.error('Failed to retire problem in cloud');
+        console.error('Error retiring problem:', error);
       }
     },
     [reviewDataMap, user],
   );
 
-  // ── unretireProblem ──────────────────────────────────────────────────────────
+  // ── unretireProblem ──────────────────────────────────────────────────────
   const unretireProblem = useCallback(
     async (problemId: number) => {
+      if (!user) return;
       const problem = neetcode150Problems.find(p => p.id === problemId);
       if (!problem) return;
 
@@ -541,22 +422,20 @@ export const useProblemsStore = () => {
         [problemId]: { ...existing, nextReview: tomorrow.toISOString(), retired: false },
       }));
 
-      if (user) {
-        const { error } = await supabase
-          .from('problem_progress')
-          .update({ retired: false, next_review: tomorrow.toISOString() })
-          .eq('user_id', user.id)
-          .eq('problem_name', problem.name);
-        if (error) {
-          toast.error('Failed to restore problem in cloud');
-          console.error('Error unretiring problem:', error);
-        }
+      const { error } = await supabase
+        .from('problem_progress')
+        .update({ retired: false, next_review: tomorrow.toISOString() })
+        .eq('user_id', user.id)
+        .eq('problem_name', problem.name);
+      if (error) {
+        toast.error('Failed to restore problem in cloud');
+        console.error('Error unretiring problem:', error);
       }
     },
     [reviewDataMap, user],
   );
 
-  // ── getProblemsWithReview ────────────────────────────────────────────────────
+  // ── getProblemsWithReview ────────────────────────────────────────────────
   const getProblemsWithReview = useCallback(
     (): ProblemWithReview[] =>
       neetcode150Problems.map(problem => ({
@@ -567,12 +446,11 @@ export const useProblemsStore = () => {
     [reviewDataMap],
   );
 
-  // ── generateTodaysPlan ───────────────────────────────────────────────────────
+  // ── generateTodaysPlan ───────────────────────────────────────────────────
   const generateTodaysPlan = useCallback(
     (settings: Settings): PlannedProblem[] => {
       const problems = getProblemsWithReview();
 
-      // Due problems: oldest overdue first, then lower score first, capped
       const due = problems
         .filter(p => p.status === 'due')
         .sort((a, b) => {
@@ -585,7 +463,6 @@ export const useProblemsStore = () => {
         .slice(0, settings.maxReviewsPerDay)
         .map(p => ({ id: p.id, status: p.status }));
 
-      // New problems: curriculum order, capped
       const newProblems = problems
         .filter(p => p.status === 'new')
         .sort((a, b) => {
@@ -600,12 +477,11 @@ export const useProblemsStore = () => {
     [getProblemsWithReview],
   );
 
-  // ── getOrCreateTodaysPlan ────────────────────────────────────────────────────
+  // ── getOrCreateTodaysPlan ────────────────────────────────────────────────
   const getOrCreateTodaysPlan = useCallback(
     (settings: Settings): TodaysPlan => {
       if (todaysPlan && todaysPlan.date === getTodayString()) return todaysPlan;
 
-      // Don't generate a plan while cloud data is still loading
       if (loading) {
         return {
           date: getTodayString(),
@@ -633,7 +509,7 @@ export const useProblemsStore = () => {
     [todaysPlan, generateTodaysPlan, completedToday, loading],
   );
 
-  // ── getTodaysProblems ────────────────────────────────────────────────────────
+  // ── getTodaysProblems ────────────────────────────────────────────────────
   const getTodaysProblems = useCallback(
     (settings: Settings): ProblemWithReview[] => {
       const problems = getProblemsWithReview();
@@ -651,7 +527,6 @@ export const useProblemsStore = () => {
           return status === 'due' || status === 'new';
         })
         .sort((a, b) => {
-          // Due before new
           if (a.status === 'due' && b.status !== 'due') return -1;
           if (a.status !== 'due' && b.status === 'due') return 1;
 
@@ -675,7 +550,7 @@ export const useProblemsStore = () => {
     [getTodaysProblems],
   );
 
-  // ── requestBonusProblem ──────────────────────────────────────────────────────
+  // ── requestBonusProblem ──────────────────────────────────────────────────
   const requestBonusProblem = useCallback(
     (settings: Settings): ProblemWithReview | null => {
       const plan = getOrCreateTodaysPlan(settings);
@@ -709,7 +584,6 @@ export const useProblemsStore = () => {
         bonusProblems: [...plan.bonusProblems, { id: next.id, status: next.status }],
       };
       setTodaysPlan(updatedPlan);
-      saveTodaysPlan(updatedPlan);
 
       return next;
     },
@@ -737,7 +611,7 @@ export const useProblemsStore = () => {
     [getOrCreateTodaysPlan, getProblemsWithReview, completedToday],
   );
 
-  // ── Daily stats ──────────────────────────────────────────────────────────────
+  // ── Daily stats ──────────────────────────────────────────────────────────
   const getTodayStats = useCallback(
     (settings: Settings) => {
       const plan = getOrCreateTodaysPlan(settings);
@@ -753,7 +627,7 @@ export const useProblemsStore = () => {
     [getOrCreateTodaysPlan, completedToday],
   );
 
-  // ── getStats / getTimeStats ──────────────────────────────────────────────────
+  // ── getStats / getTimeStats ──────────────────────────────────────────────
   const getStats = useCallback(() => {
     const problems = getProblemsWithReview();
     return {
@@ -775,8 +649,8 @@ export const useProblemsStore = () => {
       Hard: { total: 0, count: 0 },
     };
     problems.forEach(p => {
-      if (p.reviewData?.timeSpentSeconds) {
-        byDiff[p.difficulty].total += p.reviewData.timeSpentSeconds;
+      if (p.reviewData?.totalTimeSpent) {
+        byDiff[p.difficulty].total += p.reviewData.totalTimeSpent;
         byDiff[p.difficulty].count += 1;
       }
     });
@@ -787,24 +661,21 @@ export const useProblemsStore = () => {
     };
   }, [getProblemsWithReview]);
 
-  // ── resetProgress ────────────────────────────────────────────────────────────
+  // ── resetProgress ────────────────────────────────────────────────────────
   const resetProgress = useCallback(async () => {
+    if (!user) return;
     setReviewDataMap({});
     setCompletedToday(new Set());
     setTodaysPlan(null);
     planInitialized.current = false;
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(TODAYS_PLAN_KEY);
 
-    if (user) {
-      const { error } = await supabase
-        .from('problem_progress')
-        .delete()
-        .eq('user_id', user.id);
-      if (error) {
-        toast.error('Failed to reset progress in cloud');
-        console.error('Error resetting progress:', error);
-      }
+    const { error } = await supabase
+      .from('problem_progress')
+      .delete()
+      .eq('user_id', user.id);
+    if (error) {
+      toast.error('Failed to reset progress in cloud');
+      console.error('Error resetting progress:', error);
     }
   }, [user]);
 

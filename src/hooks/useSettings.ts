@@ -12,23 +12,9 @@ export const DEFAULT_SETTINGS: Settings = {
   maxReviewsPerDay: 5,
 };
 
-const SETTINGS_KEY = 'neetcode150-settings';
-
 export const useSettings = () => {
   const { user } = useAuth();
-  const [settings, setSettings] = useState<Settings>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem(SETTINGS_KEY);
-      if (stored) {
-        try {
-          return { ...DEFAULT_SETTINGS, ...JSON.parse(stored) };
-        } catch (e) {
-          console.error('Failed to parse settings:', e);
-        }
-      }
-    }
-    return DEFAULT_SETTINGS;
-  });
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
 
   // Load from database when user is authenticated
@@ -56,12 +42,6 @@ export const useSettings = () => {
     loadSettings();
   }, [user]);
 
-  // Persist to localStorage for non-authenticated users
-  useEffect(() => {
-    if (!user) {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    }
-  }, [settings, user]);
 
   const updateSettings = useCallback(async (updates: Partial<Settings>) => {
     const newSettings = { ...settings, ...updates };

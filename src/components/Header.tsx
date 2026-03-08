@@ -46,7 +46,7 @@ export const Header = ({ onReset, reviewDataMap, onImport }: HeaderProps) => {
           </div>
 
           <div className="flex items-center gap-2">
-            {!user && <DataBackup reviewDataMap={reviewDataMap} onImport={onImport} />}
+            <DataBackup reviewDataMap={reviewDataMap} onImport={onImport} />
             <ThemeToggle />
             
             {user ? (
