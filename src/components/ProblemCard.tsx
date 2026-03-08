@@ -7,6 +7,7 @@ import { ScoreSelector } from './ScoreSelector';
 import { ProblemTimer } from './ProblemTimer';
 import { CodeEditor } from './CodeEditor';
 import { MultilineCodeText } from './InlineCodeText';
+import { NotesEditor, NotesDisplay } from './NotesEditor';
 import { getDaysUntilReview, formatTime, NoteEntry } from '@/lib/spacedRepetition';
 import { getNeetCodeUrl, getNeetCodeVideoUrl } from '@/lib/neetcodeUrls';
 import { cn } from '@/lib/utils';
@@ -76,17 +77,17 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
   }, []);
 
   const [timerKey, setTimerKey] = useState(0);
+  const [notesKey, setNotesKey] = useState(0);
 
   const handleSubmitReview = () => {
     if (selectedScore) {
-      // Only update code solution if the user actually entered new code
       const finalCodeSolution = codeSolution || problem.reviewData?.codeSolution;
       onReview(problem.id, selectedScore, timeSpent, notes, timeComplexity, spaceComplexity, finalCodeSolution);
       setSelectedScore(undefined);
       setTimeSpent(0);
-      setNotes(''); // Clear notes for next attempt
-      // Reset timer by changing key
+      setNotes('');
       setTimerKey(prev => prev + 1);
+      setNotesKey(prev => prev + 1);
     }
   };
 
@@ -258,15 +259,11 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
               {/* Notes for this attempt */}
               <div>
                 <label className="text-sm text-muted-foreground mb-1 block">Notes for this attempt</label>
-                <Textarea
+                <NotesEditor
+                  key={notesKey}
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={setNotes}
                   placeholder="Write your notes about the approach, edge cases, patterns used..."
-                  className="min-h-[100px] bg-secondary border-0 resize-none font-mono text-sm"
-                  style={{ 
-                    tabSize: 4,
-                    fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
-                  }}
                 />
               </div>
 
@@ -415,11 +412,11 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
                                 {entry.spaceComplexity && <span>Space: {entry.spaceComplexity}</span>}
                               </div>
                             )}
-                            <div className="whitespace-pre-wrap font-mono text-sm bg-secondary p-3 rounded">
+                            <div className="bg-secondary p-3 rounded">
                               {entry.notes ? (
-                                <MultilineCodeText text={entry.notes} />
+                                <NotesDisplay html={entry.notes} />
                               ) : (
-                                <span className="text-muted-foreground italic">No notes for this attempt.</span>
+                                <span className="text-sm text-muted-foreground italic">No notes for this attempt.</span>
                               )}
                             </div>
                           </div>
