@@ -31,11 +31,12 @@ interface TodayViewProps {
   onUpdateNotes: (problemId: number, notes: string, timeComplexity: string, spaceComplexity: string, codeSolution?: string) => void;
   onSkip: (problemId: number) => void;
   onRetire: (problemId: number) => void;
+  onRemoveFromToday: (problemId: number) => void;
   canRequestBonusProblem?: boolean;
   onRequestBonusProblem?: () => void;
 }
 
-export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, dailyStats, onReview, onUpdateNotes, onSkip, onRetire, canRequestBonusProblem, onRequestBonusProblem }: TodayViewProps) => {
+export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, dailyStats, onReview, onUpdateNotes, onSkip, onRetire, onRemoveFromToday, canRequestBonusProblem, onRequestBonusProblem }: TodayViewProps) => {
   const dueCount = todaysProblems.filter(p => p.status === 'due').length;
   const newCount = todaysProblems.filter(p => p.status === 'new').length;
 
@@ -202,6 +203,7 @@ export const TodayView = ({ todaysProblems, allProblems, stats, timeStats, daily
                   onUpdateNotes={onUpdateNotes}
                   onSkip={onSkip}
                   onRetire={onRetire}
+                  onRemoveFromToday={() => onRemoveFromToday(problem.id)}
                   showWeek
                   isExpanded={index === 0}
                 />

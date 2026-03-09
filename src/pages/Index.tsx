@@ -28,6 +28,7 @@ const Index = () => {
     retireProblem,
     unretireProblem,
     addProblemToToday,
+    removeProblemFromToday,
     getProblemsWithReview,
     getRemainingTodaysProblems,
     getTodayStats,
@@ -114,6 +115,12 @@ const Index = () => {
     } else {
       toast.info('No more problems available', { description: "You've completed or scheduled all available problems!" });
     }
+  };
+
+  const handleRemoveFromToday = (problemId: number) => {
+    removeProblemFromToday(problemId);
+    const problem = problems.find(p => p.id === problemId);
+    toast.info('Removed from today', { description: `${problem?.name} will appear again based on its schedule.` });
   };
 
   const handleAddToToday = (problemId: number) => {
@@ -208,6 +215,7 @@ const Index = () => {
                 onUpdateNotes={handleUpdateNotes}
                 onSkip={handleSkip}
                 onRetire={handleRetire}
+                onRemoveFromToday={handleRemoveFromToday}
                 canRequestBonusProblem={canRequestBonus}
                 onRequestBonusProblem={handleRequestBonusProblem}
               />

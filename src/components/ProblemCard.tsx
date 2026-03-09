@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward, Archive, RotateCcw, Plus } from 'lucide-react';
+import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward, Archive, RotateCcw, Plus, Minus } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StatusBadge } from './StatusBadge';
@@ -36,6 +36,7 @@ interface ProblemCardProps {
   onRetire?: (problemId: number) => void;
   onUnretire?: (problemId: number) => void;
   onAddToToday?: () => void;
+  onRemoveFromToday?: () => void;
   showWeek?: boolean;
   isExpanded?: boolean;
   searchQuery?: string;
@@ -77,7 +78,7 @@ const clearDraft = (id: number) => {
   try { localStorage.removeItem(DRAFT_KEY(id)); } catch {}
 };
 
-export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, onUnretire, onAddToToday, showWeek = false, isExpanded: defaultExpanded = false, searchQuery }: ProblemCardProps) => {
+export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, onUnretire, onAddToToday, onRemoveFromToday, showWeek = false, isExpanded: defaultExpanded = false, searchQuery }: ProblemCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
 
   // Lazy initializers read the draft from localStorage on first render so that
@@ -189,6 +190,15 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
         </div>
         
         <div className="flex items-center gap-3">
+          {onRemoveFromToday && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onRemoveFromToday(); }}
+              title="Remove from today's queue"
+              className="p-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-destructive hover:text-destructive-foreground transition-colors"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+          )}
           {onAddToToday && (
             <button
               onClick={(e) => { e.stopPropagation(); onAddToToday(); }}

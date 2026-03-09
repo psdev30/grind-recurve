@@ -59,12 +59,20 @@ const rowToReviewData = (row: any, problemId: number): ReviewData => ({
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
+const DISMISSED_KEY = () => `today-dismissed-${new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })}`;
+
 export const useProblemsStore = () => {
   const { user } = useAuth();
   const [reviewDataMap, setReviewDataMap] = useState<Record<number, ReviewData>>({});
   const [loading, setLoading] = useState(true);
   const [completedToday, setCompletedToday] = useState<Set<number>>(new Set());
   const [todaysPlan, setTodaysPlan] = useState<TodaysPlan | null>(null);
+  const [dismissedToday, setDismissedToday] = useState<Set<number>>(() => {
+    try {
+      const raw = localStorage.getItem(DISMISSED_KEY());
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch { return new Set(); }
+  });
   const planInitialized = useRef(false);
 
   // ── Load data from Supabase ───────────────────────────────────────────────
@@ -507,11 +515,11 @@ export const useProblemsStore = () => {
         };
       }
 
-      const planned = generateTodaysPlan(settings);
+      const planned = generateTodaysPlan(settings).filter(p => !dismissedToday.has(p.id));
       const planIds = new Set(planned.map(p => p.id));
 
       // Restore any manually-added bonus problems saved before the reload
-      const savedBonus = loadSavedBonus().filter(p => !planIds.has(p.id));
+      const savedBonus = loadSavedBonus().filter(p => !planIds.has(p.id) && !dismissedToday.has(p.id));
 
       const newPlan: TodaysPlan = {
         date: getTodayString(),
@@ -552,6 +560,26 @@ export const useProblemsStore = () => {
     },
     [reviewDataMap],
   );
+
+  // ── removeProblemFromToday ────────────────────────────────────────────────
+  const removeProblemFromToday = useCallback((problemId: number) => {
+    setTodaysPlan(prev => {
+      if (!prev) return prev;
+      const newBonus = prev.bonusProblems.filter(p => p.id !== problemId);
+      saveBonus(newBonus);
+      return {
+        ...prev,
+        problems: prev.problems.filter(p => p.id !== problemId),
+        bonusProblems: newBonus,
+      };
+    });
+    setDismissedToday(prev => {
+      const next = new Set(prev);
+      next.add(problemId);
+      try { localStorage.setItem(DISMISSED_KEY(), JSON.stringify([...next])); } catch {}
+      return next;
+    });
+  }, []);
 
   // ── getTodaysProblems ────────────────────────────────────────────────────
   const getTodaysProblems = useCallback(
@@ -744,6 +772,7 @@ export const useProblemsStore = () => {
     retireProblem,
     unretireProblem,
     addProblemToToday,
+    removeProblemFromToday,
     getProblemsWithReview,
     getTodaysProblems,
     getRemainingTodaysProblems,
