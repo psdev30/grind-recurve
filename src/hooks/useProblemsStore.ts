@@ -479,6 +479,20 @@ export const useProblemsStore = () => {
     [getProblemsWithReview],
   );
 
+  // ── Persist manually-added bonus problems across reloads ─────────────────
+  const BONUS_KEY = `today-bonus-${getTodayString()}`;
+
+  const loadSavedBonus = (): PlannedProblem[] => {
+    try {
+      const raw = localStorage.getItem(BONUS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  };
+
+  const saveBonus = (bonus: PlannedProblem[]) => {
+    try { localStorage.setItem(BONUS_KEY, JSON.stringify(bonus)); } catch {}
+  };
+
   // ── getOrCreateTodaysPlan ────────────────────────────────────────────────
   const getOrCreateTodaysPlan = useCallback(
     (settings: Settings): TodaysPlan => {
@@ -494,11 +508,16 @@ export const useProblemsStore = () => {
       }
 
       const planned = generateTodaysPlan(settings);
+      const planIds = new Set(planned.map(p => p.id));
+
+      // Restore any manually-added bonus problems saved before the reload
+      const savedBonus = loadSavedBonus().filter(p => !planIds.has(p.id));
+
       const newPlan: TodaysPlan = {
         date: getTodayString(),
         problems: planned,
         completedIds: Array.from(completedToday),
-        bonusProblems: [],
+        bonusProblems: savedBonus,
       };
 
       if (!planInitialized.current || todaysPlan?.date !== getTodayString()) {
@@ -526,10 +545,9 @@ export const useProblemsStore = () => {
         };
         if ([...base.problems, ...base.bonusProblems].some(p => p.id === problemId)) return base;
         const status = getReviewStatus(reviewDataMap[problemId]);
-        return {
-          ...base,
-          bonusProblems: [...base.bonusProblems, { id: problemId, status }],
-        };
+        const newBonus = [...base.bonusProblems, { id: problemId, status }];
+        saveBonus(newBonus);
+        return { ...base, bonusProblems: newBonus };
       });
     },
     [reviewDataMap],
@@ -607,10 +625,9 @@ export const useProblemsStore = () => {
 
       if (!next) return null;
 
-      const updatedPlan: TodaysPlan = {
-        ...plan,
-        bonusProblems: [...plan.bonusProblems, { id: next.id, status: next.status }],
-      };
+      const newBonus = [...plan.bonusProblems, { id: next.id, status: next.status }];
+      saveBonus(newBonus);
+      const updatedPlan: TodaysPlan = { ...plan, bonusProblems: newBonus };
       setTodaysPlan(updatedPlan);
 
       return next;
