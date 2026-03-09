@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { ExternalLink, ChevronDown, ChevronUp, Calendar, Timer, Play, BookOpen, History, Code, SkipForward, Archive, RotateCcw, Plus } from 'lucide-react';
 import { ProblemWithReview } from '@/hooks/useProblemsStore';
 import { DifficultyBadge } from './DifficultyBadge';
