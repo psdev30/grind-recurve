@@ -64,15 +64,53 @@ const HighlightedText = ({ text, query }: { text: string; query?: string }) => {
   );
 };
 
+const DRAFT_KEY = (id: number) => `problem-draft-${id}`;
+
+const loadDraft = (id: number) => {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY(id));
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+};
+
+const clearDraft = (id: number) => {
+  try { localStorage.removeItem(DRAFT_KEY(id)); } catch {}
+};
+
 export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire, onUnretire, onAddToToday, showWeek = false, isExpanded: defaultExpanded = false, searchQuery }: ProblemCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const [selectedScore, setSelectedScore] = useState<number | undefined>();
-  const [notes, setNotes] = useState('');
-  const [scratchNotes, setScratchNotes] = useState('');
-  const [timeComplexity, setTimeComplexity] = useState(problem.reviewData?.timeComplexity || '');
-  const [spaceComplexity, setSpaceComplexity] = useState(problem.reviewData?.spaceComplexity || '');
-  const [codeSolution, setCodeSolution] = useState(problem.reviewData?.codeSolution || '');
+
+  // Lazy initializers read the draft from localStorage on first render so that
+  // TipTap / CodeMirror are initialised with the restored content immediately.
+  const [selectedScore, setSelectedScore] = useState<number | undefined>(() => loadDraft(problem.id)?.selectedScore);
+  const [notes, setNotes] = useState(() => loadDraft(problem.id)?.notes ?? '');
+  const [scratchNotes, setScratchNotes] = useState(() => loadDraft(problem.id)?.scratchNotes ?? '');
+  const [timeComplexity, setTimeComplexity] = useState(() => loadDraft(problem.id)?.timeComplexity ?? problem.reviewData?.timeComplexity ?? '');
+  const [spaceComplexity, setSpaceComplexity] = useState(() => loadDraft(problem.id)?.spaceComplexity ?? problem.reviewData?.spaceComplexity ?? '');
+  const [codeSolution, setCodeSolution] = useState(() => loadDraft(problem.id)?.codeSolution ?? problem.reviewData?.codeSolution ?? '');
   const [timeSpent, setTimeSpent] = useState(0);
+
+  // Debounced autosave — persists draft whenever any editable field changes.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const hasDraft =
+        notes ||
+        scratchNotes ||
+        selectedScore !== undefined ||
+        timeComplexity !== (problem.reviewData?.timeComplexity ?? '') ||
+        spaceComplexity !== (problem.reviewData?.spaceComplexity ?? '') ||
+        codeSolution !== (problem.reviewData?.codeSolution ?? '');
+      if (hasDraft) {
+        try {
+          localStorage.setItem(
+            DRAFT_KEY(problem.id),
+            JSON.stringify({ notes, scratchNotes, timeComplexity, spaceComplexity, codeSolution, selectedScore }),
+          );
+        } catch {}
+      }
+    }, 500);
+    return () => clearTimeout(id);
+  }, [notes, scratchNotes, timeComplexity, spaceComplexity, codeSolution, selectedScore, problem.id, problem.reviewData]);
 
   const handleTimeUpdate = useCallback((seconds: number) => {
     setTimeSpent(seconds);
@@ -86,6 +124,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
     if (selectedScore) {
       const finalCodeSolution = codeSolution || problem.reviewData?.codeSolution;
       onReview(problem.id, selectedScore, timeSpent, notes, timeComplexity, spaceComplexity, finalCodeSolution, scratchNotes || undefined);
+      clearDraft(problem.id);
       setSelectedScore(undefined);
       setTimeSpent(0);
       setNotes('');
@@ -98,6 +137,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
 
   const handleSaveCodeSolution = () => {
     onUpdateNotes(problem.id, problem.reviewData?.notes || '', timeComplexity, spaceComplexity, codeSolution);
+    clearDraft(problem.id);
   };
 
   const daysUntilReview = problem.reviewData ? getDaysUntilReview(problem.reviewData.nextReview) : null;
