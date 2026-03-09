@@ -5,9 +5,11 @@ import {
   getReviewStatus,
   getDaysUntilReview,
   getRetentionEstimate,
+  getSkipNextReview,
+  formatTime,
   DEFAULT_EASE,
 } from './spacedRepetition';
-import type { ReviewData } from './spacedRepetition';
+import type { ReviewData, NoteEntry } from './spacedRepetition';
 
 // ─── calculateNextReview ────────────────────────────────────────────────────
 
@@ -238,6 +240,89 @@ describe('getRetentionEstimate', () => {
     const retention = getRetentionEstimate(data);
     expect(retention).toBeGreaterThanOrEqual(0);
     expect(retention).toBeLessThanOrEqual(100);
+  });
+});
+
+// ─── getSkipNextReview ───────────────────────────────────────────────────────
+
+describe('getSkipNextReview', () => {
+  it('returns a date in the future', () => {
+    expect(getSkipNextReview().getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('returns tomorrow\'s date', () => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    expect(getSkipNextReview().getDate()).toBe(tomorrow.getDate());
+  });
+
+  it('returns a date at midnight (00:00:00)', () => {
+    const result = getSkipNextReview();
+    expect(result.getHours()).toBe(0);
+    expect(result.getMinutes()).toBe(0);
+    expect(result.getSeconds()).toBe(0);
+  });
+});
+
+// ─── formatTime ─────────────────────────────────────────────────────────────
+
+describe('formatTime', () => {
+  it('formats zero seconds as 0:00', () => {
+    expect(formatTime(0)).toBe('0:00');
+  });
+
+  it('formats seconds only (under one minute)', () => {
+    expect(formatTime(45)).toBe('0:45');
+  });
+
+  it('pads single-digit seconds with a leading zero', () => {
+    expect(formatTime(65)).toBe('1:05');
+  });
+
+  it('formats minutes and seconds without hours', () => {
+    expect(formatTime(150)).toBe('2:30');
+  });
+
+  it('formats hours when duration is 3600 seconds or more', () => {
+    expect(formatTime(3600)).toBe('1:00:00');
+  });
+
+  it('pads minutes and seconds when hours are present', () => {
+    expect(formatTime(3661)).toBe('1:01:01');
+  });
+
+  it('formats large durations correctly', () => {
+    // 2h 15m 30s = 8130 seconds
+    expect(formatTime(8130)).toBe('2:15:30');
+  });
+});
+
+// ─── NoteEntry with scratchNotes ─────────────────────────────────────────────
+
+describe('NoteEntry scratchNotes field', () => {
+  it('accepts an optional scratchNotes field', () => {
+    const entry: NoteEntry = {
+      date: new Date().toISOString(),
+      notes: 'approach notes',
+      score: 5,
+      timeSpent: 300,
+      timeComplexity: 'O(n)',
+      spaceComplexity: 'O(1)',
+      scratchNotes: '<p>scratch pad thoughts</p>',
+    };
+    expect(entry.scratchNotes).toBe('<p>scratch pad thoughts</p>');
+  });
+
+  it('is valid without scratchNotes (field is optional)', () => {
+    const entry: NoteEntry = {
+      date: new Date().toISOString(),
+      notes: '',
+      score: 4,
+      timeSpent: 120,
+      timeComplexity: '',
+      spaceComplexity: '',
+    };
+    expect(entry.scratchNotes).toBeUndefined();
   });
 });
 
