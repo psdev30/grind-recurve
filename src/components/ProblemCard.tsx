@@ -137,23 +137,17 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
   };
 
   const handleRetireWithReview = () => {
-    if (selectedScore) {
-      // Submit the review first so notes are saved to history, then retire
-      const finalCodeSolution = codeSolution || problem.reviewData?.codeSolution;
-      onReview(problem.id, selectedScore, timeSpent, notes, timeComplexity, spaceComplexity, finalCodeSolution, scratchNotes || undefined);
-      clearDraft(problem.id);
-      setSelectedScore(undefined);
-      setTimeSpent(0);
-      setNotes('');
-      setScratchNotes('');
-      setTimerKey(prev => prev + 1);
-      setNotesKey(prev => prev + 1);
-      setScratchNotesKey(prev => prev + 1);
-    } else if (notes || timeComplexity || spaceComplexity) {
-      // No score selected but there are notes — persist them before retiring
-      onUpdateNotes(problem.id, notes, timeComplexity, spaceComplexity, codeSolution || problem.reviewData?.codeSolution);
-      clearDraft(problem.id);
-    }
+    // Retiring always implies a perfect score — submit the review at 5 first
+    const finalCodeSolution = codeSolution || problem.reviewData?.codeSolution;
+    onReview(problem.id, 5, timeSpent, notes, timeComplexity, spaceComplexity, finalCodeSolution, scratchNotes || undefined);
+    clearDraft(problem.id);
+    setSelectedScore(undefined);
+    setTimeSpent(0);
+    setNotes('');
+    setScratchNotes('');
+    setTimerKey(prev => prev + 1);
+    setNotesKey(prev => prev + 1);
+    setScratchNotesKey(prev => prev + 1);
     onRetire!(problem.id);
   };
 
