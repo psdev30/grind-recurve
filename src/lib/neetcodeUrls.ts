@@ -1,6 +1,41 @@
-// Map LeetCode problem names to NeetCode solution URLs
-// NeetCode uses kebab-case slugs for their URLs
+/**
+ * neetcodeUrls.ts
+ *
+ * Static lookup tables that map LeetCode problem names to NeetCode resources.
+ *
+ * NeetCode (neetcode.io) is a popular site that provides written solutions and
+ * YouTube video explanations for the NeetCode 150 problem set. This file
+ * contains two manually curated dictionaries:
+ *
+ *   1. `problemToNeetCodeSlug`  — maps problem names to the kebab-case slug
+ *      used in neetcode.io solution URLs (e.g. "Two Sum" → "two-sum").
+ *
+ *   2. `problemToYouTubeId`     — maps problem names to the YouTube video ID
+ *      for NeetCode's video walkthrough of that problem.
+ *
+ * The exported helper functions (`getNeetCodeUrl`, `getNeetCodeVideoUrl`)
+ * perform the lookups and return null for any problem not in the tables
+ * (e.g., custom user-added problems).
+ *
+ * Why a static map instead of URL construction?
+ *   NeetCode's slugs are *mostly* the kebab-cased problem name but there are
+ *   exceptions (e.g., "Implement Trie (Prefix Tree)" → "implement-trie-prefix-tree"
+ *   drops the parentheses rather than encoding them). A static map handles
+ *   every edge case without fragile string manipulation.
+ */
 
+// ---------------------------------------------------------------------------
+// Problem name → NeetCode solution page slug
+// ---------------------------------------------------------------------------
+
+/**
+ * Maps the canonical LeetCode problem name (as it appears in neetcode150 data)
+ * to the kebab-case slug used in NeetCode's solution URL:
+ *   https://neetcode.io/solutions/<slug>
+ *
+ * The slug is usually the problem name lowercased and hyphen-joined, but edge
+ * cases (parentheses, special characters) are handled manually per entry.
+ */
 const problemToNeetCodeSlug: Record<string, string> = {
   "Two Sum": "two-sum",
   "Valid Parentheses": "valid-parentheses",
@@ -53,6 +88,7 @@ const problemToNeetCodeSlug: Record<string, string> = {
   "Clone Graph": "clone-graph",
   "Evaluate Reverse Polish Notation": "evaluate-reverse-polish-notation",
   "Course Schedule": "course-schedule",
+  // Parentheses in the name are dropped entirely in the slug — not URL-encoded.
   "Implement Trie (Prefix Tree)": "implement-trie-prefix-tree",
   "Coin Change": "coin-change",
   "Product of Array Except Self": "product-of-array-except-self",
@@ -70,6 +106,7 @@ const problemToNeetCodeSlug: Record<string, string> = {
   "Sort Colors": "sort-colors",
   "Word Break": "word-break",
   "Partition Equal Subset Sum": "partition-equal-subset-sum",
+  // Parentheses stripped: "atoi" becomes a bare slug segment.
   "String to Integer (atoi)": "string-to-integer-atoi",
   "Spiral Matrix": "spiral-matrix",
   "Subsets": "subsets",
@@ -162,7 +199,22 @@ const problemToNeetCodeSlug: Record<string, string> = {
   "Reverse Nodes in k-Group": "reverse-nodes-in-k-group",
 };
 
-// Map to YouTube video IDs for NeetCode videos
+// ---------------------------------------------------------------------------
+// Problem name → NeetCode YouTube video ID
+// ---------------------------------------------------------------------------
+
+/**
+ * Maps the canonical LeetCode problem name to the YouTube video ID of
+ * NeetCode's video walkthrough.
+ *
+ * The full YouTube URL for any entry is:
+ *   https://www.youtube.com/watch?v=<videoId>
+ *
+ * Not every problem in `problemToNeetCodeSlug` has a video entry — some
+ * problems (e.g., "Shortest Path to Get Food", "Design Hit Counter") were
+ * added to NeetCode 150 later and may not yet have video coverage.
+ * `getNeetCodeVideoUrl` returns null for those cases.
+ */
 const problemToYouTubeId: Record<string, string> = {
   "Two Sum": "KLlXCFG5TnA",
   "Valid Parentheses": "WTzjTskDFMg",
@@ -313,14 +365,41 @@ const problemToYouTubeId: Record<string, string> = {
   "Reverse Nodes in k-Group": "1UOPsfP85V4",
 };
 
+// ---------------------------------------------------------------------------
+// Public helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Look up the NeetCode written-solution URL for a given problem name.
+ *
+ * Constructs the full URL as:
+ *   https://neetcode.io/solutions/<slug>
+ *
+ * @param problemName The canonical problem name (must match the key in
+ *                    `problemToNeetCodeSlug` exactly, including capitalisation).
+ * @returns The full NeetCode solution URL, or null if the problem is not in
+ *          the lookup table (e.g., it is a custom user-added problem).
+ */
 export function getNeetCodeUrl(problemName: string): string | null {
   const slug = problemToNeetCodeSlug[problemName];
   if (slug) {
     return `https://neetcode.io/solutions/${slug}`;
   }
+  // Return null rather than throwing so callers can gracefully hide the link.
   return null;
 }
 
+/**
+ * Look up the YouTube video URL for NeetCode's explanation of a given problem.
+ *
+ * Constructs the full URL as:
+ *   https://www.youtube.com/watch?v=<videoId>
+ *
+ * @param problemName The canonical problem name (must match the key in
+ *                    `problemToYouTubeId` exactly, including capitalisation).
+ * @returns The full YouTube watch URL, or null if no video exists for this
+ *          problem in the lookup table.
+ */
 export function getNeetCodeVideoUrl(problemName: string): string | null {
   const youtubeId = problemToYouTubeId[problemName];
   if (youtubeId) {

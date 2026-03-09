@@ -1,3 +1,30 @@
+/**
+ * neetcode150.ts
+ *
+ * The canonical static dataset for the application: all 150 problems from
+ * NeetCode's curated LeetCode study list, plus the types and ordering helpers
+ * that the rest of the codebase depends on.
+ *
+ * ── Structure ────────────────────────────────────────────────────────────────
+ * Problems are grouped by topic in the order NeetCode recommends studying them
+ * (Arrays & Hashing → Two Pointers → Sliding Window → … → Bit Manipulation).
+ * Within each topic they are ordered by `order` (1-based), which reflects the
+ * progression from simpler to more complex problems.
+ *
+ * The `id` field is a globally unique integer (1–150) assigned sequentially
+ * across topics. Custom user-added problems use IDs starting at 10001 to avoid
+ * collisions (see useCustomProblems.ts).
+ *
+ * ── Immutability ─────────────────────────────────────────────────────────────
+ * This array is never mutated at runtime. All mutable state (review progress,
+ * scores, intervals) is stored in Supabase and managed by useProblemsStore.ts.
+ * The array serves purely as a reference to join against.
+ *
+ * ── getTopicOrder ─────────────────────────────────────────────────────────────
+ * Used when sorting "new" problems for the daily plan to ensure the user studies
+ * topics in the recommended curriculum order rather than alphabetically or by id.
+ */
+
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 
 export type Topic = 

@@ -1,16 +1,53 @@
+/**
+ * SettingsView.tsx
+ *
+ * The settings panel for the app. This is the "Settings" tab in the main navigation.
+ * Purely presentational — receives current settings and callbacks as props and
+ * renders sliders + informational panels. No local state.
+ *
+ * Sections:
+ *  1. Algorithm explanation — a read-only info box explaining the SM-2 scoring system
+ *     and the resulting interval tiers (so users know what their score choice means).
+ *  2. New Problems Per Day slider (0–5) — controls how many unseen problems are
+ *     introduced into the daily queue each day.
+ *  3. Max Reviews Per Day slider (1–15) — caps how many overdue problems appear each day.
+ *  4. Data Backup info — tells the user how to export/import data (handled in Header).
+ *  5. Reset to Defaults button — resets settings back to their default values.
+ *
+ * The sliders update instantly (no "Save" button) via the `onUpdate` callback,
+ * which persists the change to Supabase and local state in useSettings.
+ */
+
 import { Settings } from '@/hooks/useSettings';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { RotateCcw, Info, BookOpen, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 
+/**
+ * Props for SettingsView.
+ *
+ * @prop settings  - The current settings values (dailyNewProblems, maxReviewsPerDay).
+ * @prop onUpdate  - Called immediately when a slider changes with a partial Settings update.
+ * @prop onReset   - Called when the user clicks "Reset to Defaults".
+ */
 interface SettingsViewProps {
   settings: Settings;
   onUpdate: (updates: Partial<Settings>) => void;
   onReset: () => void;
 }
 
+/**
+ * SettingsView — the settings configuration panel.
+ *
+ * Changes take effect immediately (live sliders) with no confirmation step, to keep
+ * the interaction fast. The reset button shows a toast confirmation after firing.
+ */
 export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps) => {
+  /**
+   * Wraps the `onReset` prop call with a success toast so the user gets immediate
+   * feedback that their settings have been restored to defaults.
+   */
   const handleReset = () => {
     onReset();
     toast.success('Settings reset to defaults');
@@ -18,6 +55,7 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
 
   return (
     <div className="space-y-8 max-w-2xl">
+      {/* Page heading */}
       <div>
         <h2 className="text-xl font-mono font-semibold mb-2">Settings</h2>
         <p className="text-muted-foreground text-sm">
@@ -25,7 +63,17 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
         </p>
       </div>
 
-      {/* Algorithm explanation */}
+      {/* ── Algorithm Explanation ────────────────────────────────────────────
+          Read-only info panel that explains the SM-2 scoring tiers to the user.
+          This is important UX context — without knowing what "score 3" means,
+          users might rate every problem 5 and miss the spaced-repetition benefits.
+
+          The intervals shown here match those in spacedRepetition.ts:
+            - Score 1–2 (fail): 14-day penalty interval
+            - Score 3 (struggled): 21 → 45 days → grows
+            - Score 4 (solid): 45 → 120 days → grows
+            - Score 5 (perfect): 90 → 240 days → grows fast
+       */}
       <div className="bg-card rounded-xl border border-border p-6">
         <div className="flex items-start gap-3 mb-4">
           <Info className="w-5 h-5 text-primary mt-0.5 shrink-0" />
@@ -38,6 +86,7 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
         </div>
 
         <div className="grid gap-3 text-sm">
+          {/* Score tier descriptions — keep in sync with spacedRepetition.ts */}
           <div className="p-3 bg-secondary/50 rounded-lg space-y-2 text-muted-foreground">
             <p><span className="text-foreground font-medium">Score 1–2 (fail):</span> See again in 14 days — time to study before retrying</p>
             <p><span className="text-foreground font-medium">Score 3 (struggled):</span> 21 days → 45 days → grows from there</p>
@@ -50,7 +99,12 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
         </div>
       </div>
 
-      {/* New problems per day */}
+      {/* ── New Problems Per Day ─────────────────────────────────────────────
+          Controls `dailyNewProblems` (0–5).
+          Setting 0 means pure review mode — no new problems until the user raises it.
+          The default is 1, which balances steady progress with manageable review load.
+          onValueChange receives an array from the Slider component; we destructure [value].
+       */}
       <div className="bg-card rounded-xl border border-border p-6 space-y-4">
         <div className="flex items-center gap-2">
           <BookOpen className="w-5 h-5 text-primary" />
@@ -68,6 +122,7 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
             step={1}
             className="w-full"
           />
+          {/* Min/current/max labels below the slider */}
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">None (0)</span>
             <span className="font-mono font-bold text-foreground">
@@ -78,7 +133,13 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
         </div>
       </div>
 
-      {/* Max reviews per day */}
+      {/* ── Max Reviews Per Day ──────────────────────────────────────────────
+          Controls `maxReviewsPerDay` (1–15).
+          This caps how many overdue problems show up in a single day's queue.
+          When a user falls behind (e.g. missed a week), this setting prevents
+          an overwhelming queue — the oldest problems are shown first.
+          Raising this cap helps "burn down" a backlog faster.
+       */}
       <div className="bg-card rounded-xl border border-border p-6 space-y-4">
         <div className="flex items-center gap-2">
           <RefreshCw className="w-5 h-5 text-warning" />
@@ -105,7 +166,11 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
         </div>
       </div>
 
-      {/* Data Backup */}
+      {/* ── Data Backup Info ─────────────────────────────────────────────────
+          Informational panel only — the actual Export/Import buttons live in the
+          Header component (top-right of every page). This section just tells the
+          user where to find them and what data is included in an export.
+       */}
       <div className="bg-card rounded-xl border border-border p-6">
         <h3 className="font-mono font-semibold mb-2">Data Backup</h3>
         <p className="text-sm text-muted-foreground mb-4">
@@ -117,7 +182,11 @@ export const SettingsView = ({ settings, onUpdate, onReset }: SettingsViewProps)
         </div>
       </div>
 
-      {/* Reset */}
+      {/* ── Reset to Defaults ────────────────────────────────────────────────
+          Resets `dailyNewProblems` and `maxReviewsPerDay` to their default values
+          (1 and 5 respectively, as defined in useSettings.ts).
+          Uses outline variant to keep it visually secondary to the sliders above.
+       */}
       <Button onClick={handleReset} variant="outline" className="text-muted-foreground">
         <RotateCcw className="w-4 h-4 mr-2" />
         Reset to Defaults
