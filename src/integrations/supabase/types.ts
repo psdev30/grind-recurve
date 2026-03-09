@@ -14,6 +14,37 @@ export type Database = {
   }
   public: {
     Tables: {
+      custom_problems: {
+        Row: {
+          id: string
+          client_id: number
+          user_id: string
+          name: string
+          url: string | null
+          difficulty: string
+          topic: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          url?: string | null
+          difficulty?: string
+          topic?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          url?: string | null
+          difficulty?: string
+          topic?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       problem_progress: {
         Row: {
           code_solution: string | null
