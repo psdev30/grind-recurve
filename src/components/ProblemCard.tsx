@@ -136,6 +136,27 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
     }
   };
 
+  const handleRetireWithReview = () => {
+    if (selectedScore) {
+      // Submit the review first so notes are saved to history, then retire
+      const finalCodeSolution = codeSolution || problem.reviewData?.codeSolution;
+      onReview(problem.id, selectedScore, timeSpent, notes, timeComplexity, spaceComplexity, finalCodeSolution, scratchNotes || undefined);
+      clearDraft(problem.id);
+      setSelectedScore(undefined);
+      setTimeSpent(0);
+      setNotes('');
+      setScratchNotes('');
+      setTimerKey(prev => prev + 1);
+      setNotesKey(prev => prev + 1);
+      setScratchNotesKey(prev => prev + 1);
+    } else if (notes || timeComplexity || spaceComplexity) {
+      // No score selected but there are notes — persist them before retiring
+      onUpdateNotes(problem.id, notes, timeComplexity, spaceComplexity, codeSolution || problem.reviewData?.codeSolution);
+      clearDraft(problem.id);
+    }
+    onRetire!(problem.id);
+  };
+
   const handleSaveCodeSolution = () => {
     onUpdateNotes(problem.id, problem.reviewData?.notes || '', timeComplexity, spaceComplexity, codeSolution);
     clearDraft(problem.id);
@@ -398,7 +419,7 @@ export const ProblemCard = ({ problem, onReview, onUpdateNotes, onSkip, onRetire
                           <AlertDialogFooter>
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
                             <AlertDialogAction
-                              onClick={() => onRetire(problem.id)}
+                              onClick={handleRetireWithReview}
                               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             >
                               Retire Problem
